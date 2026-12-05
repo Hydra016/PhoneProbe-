@@ -1,3 +1,5 @@
+import { IdeviceInfoDataSchema } from '../../../shared/schemas'
+
 export interface IdeviceInfoData {
   ActivationState?: string
   BasebandVersion?: string
@@ -35,6 +37,7 @@ export interface IdeviceInfoData {
 
 /**
  * Parse ideviceinfo output (plist-style key: value pairs)
+ * Uses Zod to validate the parsed data structure.
  */
 export function parseIdeviceInfo(output: string): IdeviceInfoData {
   const data: IdeviceInfoData = {}
@@ -76,6 +79,17 @@ export function parseIdeviceInfo(output: string): IdeviceInfoData {
 
     // Store as string
     data[key] = value
+  }
+
+  // Validate parsed data against schema (logs warnings for invalid fields)
+  // We use safeParse here for validation and logging, but always return the original data
+  // since the data structure already matches IdeviceInfoData and passthrough types are looser
+  const result = IdeviceInfoDataSchema.safeParse(data)
+  if (!result.success) {
+    console.warn(
+      'ideviceinfo validation warnings:',
+      result.error.issues.map(i => `${i.path.join('.')}: ${i.message}`).join(', ')
+    )
   }
 
   return data

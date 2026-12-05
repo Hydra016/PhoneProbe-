@@ -1,5 +1,12 @@
 import { ipcMain, BrowserWindow } from 'electron'
+import { z } from 'zod'
 import { IPC_CHANNELS, type SettingsData } from '../shared/ipc-channels'
+import {
+  PartialSettingsDataSchema,
+  DeviceSchema,
+  DiagnosticResultSchema,
+  safeValidate
+} from '../shared/schemas'
 import { checkDependencies } from './diagnostics/dependency-checker'
 import { getInstallInstructions } from './diagnostics/install-instructions'
 import { getDeviceMonitor } from './diagnostics/ios/ios-device-monitor'
@@ -12,6 +19,9 @@ let settings: SettingsData = {
   theme: 'system',
   demoMode: false
 }
+
+// Schema for validating deviceId argument
+const DeviceIdSchema = z.string().min(1)
 
 const iosDiagnosticProvider = new IosDiagnosticProvider()
 const demoDiagnosticProvider = new DemoDiagnosticProvider()
@@ -37,27 +47,42 @@ export function registerIpcHandlers(): void {
   })
 
   // Get device info
-  ipcMain.handle(IPC_CHANNELS.DIAGNOSTICS_GET_DEVICE_INFO, async (_event, deviceId: string) => {
+  ipcMain.handle(IPC_CHANNELS.DIAGNOSTICS_GET_DEVICE_INFO, async (_event, deviceId: unknown) => {
+    // Validate deviceId parameter
+    const validatedDeviceId = safeValidate(DeviceIdSchema, deviceId, 'deviceId')
+    if (validatedDeviceId === null) {
+      console.warn('Invalid deviceId received in getDeviceInfo')
+      return null
+    }
+
     if (settings.demoMode) {
       const devices = demoDiagnosticProvider.listDevices()
-      const device = devices.find(d => d.id === deviceId)
+      const device = devices.find(d => d.id === validatedDeviceId)
       if (!device) return null
       
       const diagnostics = demoDiagnosticProvider.getDiagnostics()
-      return { device, diagnostics }
+      // Validate diagnostics before returning
+      const validatedDiagnostics = diagnostics.filter(d => 
+        safeValidate(DiagnosticResultSchema, d, 'diagnostic') !== null
+      )
+      return { device, diagnostics: validatedDiagnostics }
     }
 
     const monitor = getDeviceMonitor()
     const devices = monitor.getDevices()
-    const device = devices.find(d => d.id === deviceId)
+    const device = devices.find(d => d.id === validatedDeviceId)
     if (!device) return null
 
     if (device.connectionStatus === 'connected-untrusted') {
       return { device, diagnostics: [] }
     }
 
-    const diagnostics = await iosDiagnosticProvider.getDiagnostics(deviceId)
-    return { device, diagnostics }
+    const diagnostics = await iosDiagnosticProvider.getDiagnostics(validatedDeviceId)
+    // Validate diagnostics before returning
+    const validatedDiagnostics = diagnostics.filter(d =>
+      safeValidate(DiagnosticResultSchema, d, 'diagnostic') !== null
+    )
+    return { device, diagnostics: validatedDiagnostics }
   })
 
   // Get settings
@@ -66,8 +91,14 @@ export function registerIpcHandlers(): void {
   })
 
   // Set settings
-  ipcMain.handle(IPC_CHANNELS.SETTINGS_SET, async (_event, newSettings: Partial<SettingsData>) => {
-    settings = { ...settings, ...newSettings }
+  ipcMain.handle(IPC_CHANNELS.SETTINGS_SET, async (_event, newSettings: unknown) => {
+    // Validate incoming settings
+    const validatedSettings = safeValidate(PartialSettingsDataSchema, newSettings, 'settings')
+    if (validatedSettings === null) {
+      console.warn('Invalid settings data received')
+      return
+    }
+    settings = { ...settings, ...validatedSettings }
   })
 
   // Get platform
@@ -81,12 +112,19 @@ export function registerIpcHandlers(): void {
   })
 
   // Set demo enabled
-  ipcMain.handle(IPC_CHANNELS.DEMO_SET_ENABLED, async (_event, enabled: boolean) => {
-    settings.demoMode = enabled
+  ipcMain.handle(IPC_CHANNELS.DEMO_SET_ENABLED, async (_event, enabled: unknown) => {
+    // Validate enabled parameter
+    const validatedEnabled = safeValidate(z.boolean(), enabled, 'demoEnabled')
+    if (validatedEnabled === null) {
+      console.warn('Invalid demoEnabled value received')
+      return
+    }
+    
+    settings.demoMode = validatedEnabled
     
     // Send device events when demo mode changes
     const windows = BrowserWindow.getAllWindows()
-    if (enabled) {
+    if (validatedEnabled) {
       const demoDevices = demoDiagnosticProvider.listDevices()
       if (demoDevices.length > 0) {
         windows.forEach(w => {
