@@ -1,0 +1,97 @@
+import { Smartphone, ArrowRight } from 'lucide-react'
+import type { Page } from '../App'
+import { useDevice } from '../contexts/DeviceContext'
+import { useDemo } from '../contexts/DemoContext'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card'
+import { Button } from '../components/ui/button'
+import { DeviceSummaryCard } from '../components/device/DeviceSummaryCard'
+import { DiagnosticSummary } from '../components/diagnostics/DiagnosticSummary'
+import { TrustPrompt } from '../components/device/TrustPrompt'
+
+interface OverviewProps {
+  onNavigate: (page: Page) => void
+}
+
+export function Overview({ onNavigate }: OverviewProps) {
+  const { device, diagnostics, isLoading } = useDevice()
+  const { isDemo } = useDemo()
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center h-full">
+        <div className="text-center">
+          <div className="animate-spin h-8 w-8 border-2 border-primary border-t-transparent rounded-full mx-auto mb-4" />
+          <p className="text-sm text-muted-foreground">Loading...</p>
+        </div>
+      </div>
+    )
+  }
+
+  // No device connected
+  if (!device) {
+    return (
+      <div className="flex items-center justify-center h-full">
+        <Card className="max-w-md text-center">
+          <CardHeader>
+            <div className="mx-auto w-16 h-16 rounded-full bg-muted flex items-center justify-center mb-4">
+              <Smartphone className="h-8 w-8 text-muted-foreground" />
+            </div>
+            <CardTitle>Connect a Device</CardTitle>
+            <CardDescription>
+              Connect an iPhone via USB to begin inspection.
+              {!isDemo && ' Or enable Demo Mode in Settings to try the app.'}
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button variant="outline" onClick={() => onNavigate('settings')}>
+              Go to Settings
+              <ArrowRight className="ml-2 h-4 w-4" />
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    )
+  }
+
+  // Device needs trust
+  if (device.connectionStatus === 'connected-untrusted') {
+    return (
+      <div className="space-y-6">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Device Connected</h1>
+          <p className="text-sm text-muted-foreground">
+            Authorization required to continue
+          </p>
+        </div>
+        <TrustPrompt />
+      </div>
+    )
+  }
+
+  // Device connected and trusted
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Overview</h1>
+          <p className="text-sm text-muted-foreground">
+            Device inspection summary
+          </p>
+        </div>
+        <Button onClick={() => onNavigate('device-info')}>
+          View Details
+          <ArrowRight className="ml-2 h-4 w-4" />
+        </Button>
+      </div>
+
+      <DeviceSummaryCard device={device} diagnostics={diagnostics} />
+
+      {diagnostics.length > 0 && (
+        <div>
+          <h2 className="text-lg font-medium mb-4">Diagnostic Summary</h2>
+          <DiagnosticSummary diagnostics={diagnostics} />
+        </div>
+      )}
+    </div>
+  )
+}

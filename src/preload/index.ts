@@ -1,0 +1,71 @@
+import { contextBridge, ipcRenderer } from 'electron'
+import { IPC_CHANNELS, type ElectronAPI, type SettingsData } from '../shared/ipc-channels'
+import type { Device } from '../shared/types'
+
+// Allowlisted API exposed to renderer
+const electronAPI: ElectronAPI = {
+  // Diagnostics
+  checkDependencies: () => 
+    ipcRenderer.invoke(IPC_CHANNELS.DIAGNOSTICS_CHECK_DEPENDENCIES),
+  
+  getInstallInstructions: () =>
+    ipcRenderer.invoke(IPC_CHANNELS.DIAGNOSTICS_GET_INSTALL_INSTRUCTIONS),
+  
+  listDevices: () =>
+    ipcRenderer.invoke(IPC_CHANNELS.DIAGNOSTICS_LIST_DEVICES),
+  
+  getDeviceInfo: (deviceId: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.DIAGNOSTICS_GET_DEVICE_INFO, deviceId),
+
+  // Settings
+  getSettings: () =>
+    ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_GET),
+  
+  setSettings: (settings: Partial<SettingsData>) =>
+    ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_SET, settings),
+
+  // App
+  getPlatform: () =>
+    ipcRenderer.invoke(IPC_CHANNELS.APP_GET_PLATFORM),
+
+  // Demo
+  getDemoState: () =>
+    ipcRenderer.invoke(IPC_CHANNELS.DEMO_GET_STATE),
+  
+  setDemoEnabled: (enabled: boolean) =>
+    ipcRenderer.invoke(IPC_CHANNELS.DEMO_SET_ENABLED, enabled),
+
+  // Events
+  onDeviceConnected: (callback: (device: Device) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, device: Device) => {
+      callback(device)
+    }
+    ipcRenderer.on(IPC_CHANNELS.DEVICE_CONNECTED, listener)
+    return () => {
+      ipcRenderer.removeListener(IPC_CHANNELS.DEVICE_CONNECTED, listener)
+    }
+  },
+
+  onDeviceDisconnected: (callback: (deviceId: string) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, deviceId: string) => {
+      callback(deviceId)
+    }
+    ipcRenderer.on(IPC_CHANNELS.DEVICE_DISCONNECTED, listener)
+    return () => {
+      ipcRenderer.removeListener(IPC_CHANNELS.DEVICE_DISCONNECTED, listener)
+    }
+  },
+
+  onDeviceTrustChanged: (callback: (device: Device) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, device: Device) => {
+      callback(device)
+    }
+    ipcRenderer.on(IPC_CHANNELS.DEVICE_TRUST_CHANGED, listener)
+    return () => {
+      ipcRenderer.removeListener(IPC_CHANNELS.DEVICE_TRUST_CHANGED, listener)
+    }
+  }
+}
+
+// Expose via contextBridge for security
+contextBridge.exposeInMainWorld('electronAPI', electronAPI)
