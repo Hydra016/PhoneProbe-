@@ -156,6 +156,113 @@ export const IdeviceInfoDataSchema = z.object({
 }).passthrough() // Allow additional unknown properties
 
 // ============================================================================
+// Phase 2: LLM & AI Schemas
+// ============================================================================
+
+export const LLMProviderSchema = z.enum(['openai', 'ollama', 'none'])
+
+export const LLMSettingsSchema = z.object({
+  provider: LLMProviderSchema,
+  ollamaEndpoint: z.string().url().optional()
+})
+
+export const LLMSettingsResponseSchema = z.object({
+  provider: LLMProviderSchema,
+  ollamaEndpoint: z.string(),
+  hasOpenAIKey: z.boolean(),
+  hasOllamaKey: z.boolean()
+})
+
+// ============================================================================
+// Phase 2: Battery Health Data Schema
+// ============================================================================
+
+export const BatteryHealthDataSchema = z.object({
+  maximumCapacity: z.number().min(0).max(100).optional(),
+  cycleCount: z.number().int().min(0).optional(),
+  batteryLevel: z.number().min(0).max(100).optional(),
+  isCharging: z.boolean().optional(),
+  designCapacity: z.number().int().min(0).optional(),
+  currentCapacity: z.number().int().min(0).optional(),
+  temperature: z.number().optional(),
+  voltage: z.number().optional(),
+  manufactureDate: z.string().optional(),
+  firstUseDate: z.string().optional()
+})
+
+// ============================================================================
+// Phase 2: Parts & Service History Schemas
+// ============================================================================
+
+export const ComponentStatusSchema = z.enum([
+  'genuine',
+  'genuine_replacement',
+  'previously_used_genuine',
+  'unknown',
+  'repair_incomplete',
+  'potential_inconsistency',
+  'not_verified',
+  'not_supported'
+])
+
+export const PartsServiceHistorySchema = z.object({
+  battery: ComponentStatusSchema.optional(),
+  display: ComponentStatusSchema.optional(),
+  camera: ComponentStatusSchema.optional(),
+  wirelessCharging: ComponentStatusSchema.optional(),
+  faceId: ComponentStatusSchema.optional(),
+  touchId: ComponentStatusSchema.optional(),
+  speaker: ComponentStatusSchema.optional(),
+  microphone: ComponentStatusSchema.optional(),
+  rearCamera: ComponentStatusSchema.optional(),
+  frontCamera: ComponentStatusSchema.optional(),
+  haptics: ComponentStatusSchema.optional()
+})
+
+// ============================================================================
+// Phase 2: Purchase Recommendation & Inspection Report Schemas
+// ============================================================================
+
+export const PurchaseRecommendationSchema = z.enum([
+  'BUY',
+  'BUY_IF_DISCOUNTED',
+  'FURTHER_VERIFICATION_REQUIRED',
+  'DO_NOT_BUY'
+])
+
+export const ScoreBreakdownSchema = z.object({
+  category: z.string(),
+  score: z.number().min(0).max(100),
+  weight: z.number().min(0).max(1),
+  findings: z.array(z.string())
+})
+
+export const InspectionReportSchema = z.object({
+  deviceId: z.string().min(1),
+  overallScore: z.number().min(0).max(100),
+  recommendation: PurchaseRecommendationSchema,
+  confidence: ConfidenceSchema,
+  scoreBreakdown: z.array(ScoreBreakdownSchema),
+  redFlags: z.array(z.string()),
+  positiveNotes: z.array(z.string()),
+  aiInterpretations: z.array(z.string()).optional(),
+  measuredFacts: z.array(z.string()),
+  createdAt: z.number().int().positive(),
+  deviceSummary: z.object({
+    model: z.string(),
+    osVersion: z.string().optional(),
+    storageCapacity: z.string().optional(),
+    batteryHealth: z.string().optional()
+  })
+})
+
+// ============================================================================
+// Phase 2: API Key Provider Schema
+// ============================================================================
+
+export const ApiKeyProviderSchema = z.enum(['openai', 'ollama'])
+
+// ============================================================================
 // Type Exports (inferred from schemas)
 // ============================================================================
 
@@ -176,6 +283,18 @@ export type SettingsDataZ = z.infer<typeof SettingsDataSchema>
 export type DeviceInfoResultZ = z.infer<typeof DeviceInfoResultSchema>
 export type DemoStateZ = z.infer<typeof DemoStateSchema>
 export type IdeviceInfoDataZ = z.infer<typeof IdeviceInfoDataSchema>
+
+// Phase 2 type exports
+export type LLMProviderZ = z.infer<typeof LLMProviderSchema>
+export type LLMSettingsZ = z.infer<typeof LLMSettingsSchema>
+export type LLMSettingsResponseZ = z.infer<typeof LLMSettingsResponseSchema>
+export type BatteryHealthDataZ = z.infer<typeof BatteryHealthDataSchema>
+export type ComponentStatusZ = z.infer<typeof ComponentStatusSchema>
+export type PartsServiceHistoryZ = z.infer<typeof PartsServiceHistorySchema>
+export type PurchaseRecommendationZ = z.infer<typeof PurchaseRecommendationSchema>
+export type ScoreBreakdownZ = z.infer<typeof ScoreBreakdownSchema>
+export type InspectionReportZ = z.infer<typeof InspectionReportSchema>
+export type ApiKeyProviderZ = z.infer<typeof ApiKeyProviderSchema>
 
 // ============================================================================
 // Validation Utilities

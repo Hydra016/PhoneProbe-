@@ -1,0 +1,32 @@
+{
+  "id": "FEAT-002",
+  "type": "feat",
+  "description": "Advanced Battery Diagnostics and Parts/Service History: Expand battery inspection to query all available USB data (via com.apple.mobile.battery domain and idevicediagnostics GasGauge), document what's accessible vs requires manual verification, implement screenshot upload flow for Battery Health and Parts & Service History screens, create UI for displaying battery details and component inspection table.",
+  "status": "pending",
+  "steps": [
+    "1. Extend src/main/diagnostics/ios/command-runner.ts to add runIdeviceDiagnostics(action: 'diagnostics' | 'mobilegestalt' | 'ioreg', args?: string[]) function that wraps idevicediagnostics command.",
+    "2. Create src/main/diagnostics/ios/battery-diagnostics.ts implementing getBatteryDiagnostics(deviceId: string) that queries: (a) ideviceinfo -q com.apple.mobile.battery for BatteryCurrentCapacity, BatteryIsCharging, ExternalPowerConnected, (b) idevicediagnostics diagnostics GasGauge for any additional data like CycleCount, DesignCapacity, NominalChargeCapacity if available. Return structured BatteryDiagnosticsResult with available/unavailable fields clearly marked.",
+    "3. Create src/shared/types/battery.ts with BatteryDiagnosticsResult interface containing: level (number|null), isCharging (boolean|null), maximumCapacity (number|null, often unavailable), cycleCount (number|null, often unavailable), designCapacity (number|null), currentFullChargeCapacity (number|null), temperature (number|null), voltage (number|null), manufacturer (string|null), manufacturingDate (string|null), firstUseDate (string|null), isReplacement (boolean|null), dataSource ('usb'|'screenshot'|'manual'), unavailableFields (string array listing what couldn't be retrieved).",
+    "4. Create src/shared/types/parts-service.ts with PartsServiceHistory interface containing component entries for: battery, display, logicBoard, frontCamera, rearCameras, faceId, chargingPort, housing. Each entry has status (ComponentStatus from FEAT-001 schemas), source ('usb'|'screenshot'|'manual'), notes (string|null).",
+    "5. Update IosDiagnosticProvider.getDiagnostics() in src/main/diagnostics/ios/ios-diagnostic-provider.ts to call getBatteryDiagnostics() and include all available battery fields. For fields that return null, set status to MANUAL_CHECK_REQUIRED with rawOutput explaining how to check manually.",
+    "6. Add new IPC channels in src/shared/ipc-channels.ts: UPLOAD_SCREENSHOT (for receiving screenshot image), ANALYZE_BATTERY_SCREENSHOT, ANALYZE_PARTS_SCREENSHOT. Add handlers that accept base64 image data.",
+    "7. Create src/renderer/components/upload/ScreenshotUploader.tsx component with: drag-and-drop zone, file picker button, preview thumbnail, upload button. Accept image files only (png, jpg, jpeg). Emit base64 encoded image on upload.",
+    "8. Create src/renderer/pages/Battery.tsx page showing: (a) USB-retrieved battery data in a card, (b) section explaining which fields require manual verification with link to 'Settings → Battery → Battery Health' instructions, (c) ScreenshotUploader for Battery Health screenshot with placeholder for AI analysis results (actual AI integration in FEAT-003).",
+    "9. Create src/renderer/pages/PartsRepairs.tsx page showing: (a) component inspection table with columns: Component, Status, Source, Notes, (b) instructions to navigate to 'Settings → General → About → Parts & Service History', (c) ScreenshotUploader for Parts & Service screenshot.",
+    "10. Update demo data in src/main/diagnostics/demo/demo-device-data.ts to include expanded battery fields and sample parts service history, some marked as MANUAL_CHECK_REQUIRED to demonstrate the fallback flow.",
+    "11. Write tests in src/main/diagnostics/ios/__tests__/battery-diagnostics.test.ts mocking idevicediagnostics responses and verifying correct parsing."
+  ],
+  "acceptance_criteria": [
+    "npm run typecheck passes",
+    "npm run test passes including new battery diagnostics tests",
+    "Battery page displays all available USB data and clearly indicates fields requiring manual verification",
+    "Parts & Repairs page shows component table with proper status classifications",
+    "Screenshot uploader accepts images and shows preview (AI analysis deferred to FEAT-003)"
+  ],
+  "verification": [
+    "npm run typecheck",
+    "npm run test"
+  ],
+  "blocked_reason": null,
+  "findings": ""
+}

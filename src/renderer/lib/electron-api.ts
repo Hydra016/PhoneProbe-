@@ -13,5 +13,6 @@ export type {
   DependencyCheckResult, 
   InstallInstructions,
   SettingsData,
-  DeviceInfoResult 
+  DeviceInfoResult,
+  LLMSettingsResponse
 } from '../../shared/ipc-channels'

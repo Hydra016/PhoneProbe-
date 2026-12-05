@@ -1,0 +1,41 @@
+{
+  "id": "FEAT-003",
+  "type": "feat",
+  "description": "LLM Integration and AI Analysis Engine: Integrate OpenAI-compatible API and optional Ollama for local inference. Create AI analysis engine that behaves like an experienced smartphone repair technician - analyzing inspection results, screenshots, and photos. Implement image analysis for Battery Health screenshots, Parts & Service History screenshots, and physical device photos.",
+  "status": "pending",
+  "steps": [
+    "1. Install OpenAI SDK: npm install openai. This provides typed client for OpenAI API and compatible endpoints.",
+    "2. Create src/main/ai/llm-client.ts implementing LLMClient class with: constructor(provider: LLMProvider, apiKey?: string, ollamaEndpoint?: string), analyzeText(systemPrompt: string, userPrompt: string): Promise<string>, analyzeImage(systemPrompt: string, imageBase64: string, userPrompt: string): Promise<string>. For OpenAI use gpt-4o model. For Ollama make HTTP requests to the configured endpoint. Include retry logic with exponential backoff.",
+    "3. Create src/main/ai/prompts/technician-system-prompt.ts containing the base system prompt that instructs the AI to behave like an experienced smartphone repair technician: identify suspicious findings, explain diagnostic inconsistencies, distinguish evidence from assumptions, estimate repair costs when reliable info available, generate follow-up questions for seller.",
+    "4. Create src/main/ai/prompts/battery-screenshot-prompt.ts with prompt for analyzing Battery Health screenshots: extract maximum capacity %, peak performance capability status, battery health message, any warnings. Return structured JSON.",
+    "5. Create src/main/ai/prompts/parts-screenshot-prompt.ts with prompt for analyzing Parts & Service History screenshots: identify each component listed, extract status for each (Genuine Apple Part, Unknown Part, etc.), note any warnings or incomplete repairs. Return structured JSON.",
+    "6. Create src/main/ai/prompts/physical-condition-prompt.ts with prompt for analyzing device photos: identify scratches, cracks, dents, screen separation, corrosion signs, water damage indicators, missing screws, case condition. Return structured assessment.",
+    "7. Create src/main/ai/redaction.ts with redactSensitiveData(text: string): string function that replaces IMEI patterns (15 digits), serial numbers (alphanumeric 10-14 chars in context), and phone numbers with [REDACTED_IMEI], [REDACTED_SERIAL], [REDACTED_PHONE]. Apply this before sending any text to LLM.",
+    "8. Create src/main/ai/analysis-engine.ts implementing AIAnalysisEngine class with methods: analyzeBatteryScreenshot(imageBase64: string): Promise<BatteryScreenshotAnalysis>, analyzePartsScreenshot(imageBase64: string): Promise<PartsScreenshotAnalysis>, analyzePhysicalCondition(images: string[]): Promise<PhysicalConditionAnalysis>, analyzeFullInspection(diagnostics: DiagnosticResult[], batteryData?: BatteryDiagnosticsResult, partsHistory?: PartsServiceHistory, physicalCondition?: PhysicalConditionAnalysis): Promise<AIInspectionAnalysis>. Each method uses LLMClient with appropriate prompts and parses JSON responses.",
+    "9. Add Zod schemas in src/shared/schemas.ts for AI response types: BatteryScreenshotAnalysisSchema, PartsScreenshotAnalysisSchema, PhysicalConditionAnalysisSchema, AIInspectionAnalysisSchema (containing findings array, risk_factors array, follow_up_questions array, estimated_repair_costs object, overall_assessment string).",
+    "10. Implement IPC handlers in src/main/ipc-handlers.ts for AI_ANALYZE_IMAGE (receives type and base64 image, routes to appropriate analyzer), AI_ANALYZE_INSPECTION (receives full inspection data, returns comprehensive analysis), AI_GET_STATUS (returns whether AI is configured and connection status).",
+    "11. Update src/preload/index.ts to expose: analyzeImage(type, imageBase64), analyzeInspection(data), getAIStatus().",
+    "12. Create src/renderer/pages/PhysicalCondition.tsx page with: photo upload area accepting multiple device photos (front, back, corners, ports), display area for uploaded photos, AI analysis results section showing identified issues with severity indicators, instructions for good photo capture.",
+    "13. Update src/renderer/pages/Battery.tsx to display AI analysis results when a screenshot is uploaded and analyzed. Show extracted capacity, cycle count, warnings in a structured card. Mark data source as 'AI_SCREENSHOT_ANALYSIS' vs 'USB_DIAGNOSTIC'.",
+    "14. Update src/renderer/pages/PartsRepairs.tsx to display AI analysis results when screenshot is uploaded. Populate component table from AI-extracted data.",
+    "15. Create src/renderer/pages/AIAnalysis.tsx page showing comprehensive AI analysis report: summary card, findings list with icons, risk factors, follow-up questions to ask seller, estimated repair costs if applicable. Include prominent disclaimer that this is AI interpretation, not measured fact.",
+    "16. Write tests in src/main/ai/__tests__/redaction.test.ts verifying IMEI/serial/phone redaction works correctly.",
+    "17. Write tests in src/main/ai/__tests__/analysis-engine.test.ts with mocked LLMClient verifying prompt construction and response parsing."
+  ],
+  "acceptance_criteria": [
+    "npm run typecheck passes",
+    "npm run test passes including AI redaction and analysis engine tests",
+    "Battery screenshots can be uploaded and analyzed, showing extracted data",
+    "Parts screenshots can be uploaded and analyzed, populating component table",
+    "Physical condition photos can be uploaded and analyzed with identified issues",
+    "Full inspection analysis generates coherent technician-style report",
+    "Sensitive data (IMEI, serial) is redacted before sending to LLM",
+    "AI-interpreted data is clearly labeled as such, distinct from USB measurements"
+  ],
+  "verification": [
+    "npm run typecheck",
+    "npm run test"
+  ],
+  "blocked_reason": null,
+  "findings": ""
+}

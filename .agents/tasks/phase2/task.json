@@ -1,0 +1,13 @@
+{
+  "task_id": "task-phonecheck-phase2",
+  "task_description": "Implement Phase 2 of PhoneCheck AI: Advanced battery diagnostics, parts/service history, LLM integration, screenshot/photo analysis, marketplace listing analyzer, deterministic purchase decision engine, security verification, expanded UI navigation, and report generation.",
+  "status": "pending",
+  "feature_order": [
+    "FEAT-001",
+    "FEAT-002",
+    "FEAT-003",
+    "FEAT-004",
+    "FEAT-005"
+  ],
+  "blocked_reason": null
+}

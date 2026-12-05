@@ -5,6 +5,8 @@ import {
   PartialSettingsDataSchema,
   DeviceSchema,
   DiagnosticResultSchema,
+  ApiKeyProviderSchema,
+  LLMProviderSchema,
   safeValidate
 } from '../shared/schemas'
 import { checkDependencies } from './diagnostics/dependency-checker'
@@ -12,6 +14,7 @@ import { getInstallInstructions } from './diagnostics/install-instructions'
 import { getDeviceMonitor } from './diagnostics/ios/ios-device-monitor'
 import { IosDiagnosticProvider } from './diagnostics/ios/ios-diagnostic-provider'
 import { DemoDiagnosticProvider } from './diagnostics/demo/demo-diagnostic-provider'
+import { getSecureStore } from './settings/secure-store'
 import type { Device } from '../shared/types'
 
 // In-memory settings (would be persisted to SQLite in production)
@@ -39,11 +42,16 @@ export function registerIpcHandlers(): void {
 
   // List devices
   ipcMain.handle(IPC_CHANNELS.DIAGNOSTICS_LIST_DEVICES, async () => {
+    console.log('[IPC] listDevices called, demoMode:', settings.demoMode)
     if (settings.demoMode) {
-      return demoDiagnosticProvider.listDevices()
+      const devices = demoDiagnosticProvider.listDevices()
+      console.log('[IPC] Returning demo devices:', devices.length)
+      return devices
     }
     const monitor = getDeviceMonitor()
-    return monitor.getDevices()
+    const devices = monitor.getDevices()
+    console.log('[IPC] Returning real devices:', devices.length)
+    return devices
   })
 
   // Get device info
@@ -136,6 +144,80 @@ export function registerIpcHandlers(): void {
         w.webContents.send(IPC_CHANNELS.DEVICE_DISCONNECTED, 'demo-device-001')
       })
     }
+  })
+
+  // ========================================================================
+  // Phase 2: Secure API Key Settings Handlers
+  // ========================================================================
+
+  const secureStore = getSecureStore()
+
+  // Get API key status (returns boolean, not actual key - for security)
+  ipcMain.handle(IPC_CHANNELS.SETTINGS_GET_API_KEY, async (_event, provider: unknown) => {
+    const validatedProvider = safeValidate(ApiKeyProviderSchema, provider, 'apiKeyProvider')
+    if (validatedProvider === null) {
+      console.warn('Invalid API key provider received')
+      return false
+    }
+    return secureStore.hasApiKey(validatedProvider)
+  })
+
+  // Set API key
+  ipcMain.handle(IPC_CHANNELS.SETTINGS_SET_API_KEY, async (_event, provider: unknown, key: unknown) => {
+    const validatedProvider = safeValidate(ApiKeyProviderSchema, provider, 'apiKeyProvider')
+    const validatedKey = safeValidate(z.string().min(1), key, 'apiKey')
+    
+    if (validatedProvider === null || validatedKey === null) {
+      console.warn('Invalid API key data received')
+      return
+    }
+    
+    // Never log the actual key
+    console.log(`[Settings] API key set for provider: ${validatedProvider}`)
+    secureStore.setApiKey(validatedProvider, validatedKey)
+  })
+
+  // Clear API key
+  ipcMain.handle(IPC_CHANNELS.SETTINGS_CLEAR_API_KEY, async (_event, provider: unknown) => {
+    const validatedProvider = safeValidate(ApiKeyProviderSchema, provider, 'apiKeyProvider')
+    if (validatedProvider === null) {
+      console.warn('Invalid API key provider received')
+      return
+    }
+    console.log(`[Settings] API key cleared for provider: ${validatedProvider}`)
+    secureStore.clearApiKey(validatedProvider)
+  })
+
+  // Get LLM settings (safe for renderer - no raw API keys)
+  ipcMain.handle(IPC_CHANNELS.SETTINGS_GET_LLM_SETTINGS, async () => {
+    return secureStore.getLLMSettings()
+  })
+
+  // Set LLM provider
+  ipcMain.handle(IPC_CHANNELS.SETTINGS_SET_LLM_PROVIDER, async (_event, provider: unknown) => {
+    const validatedProvider = safeValidate(LLMProviderSchema, provider, 'llmProvider')
+    if (validatedProvider === null) {
+      console.warn('Invalid LLM provider received')
+      return
+    }
+    console.log(`[Settings] LLM provider set to: ${validatedProvider}`)
+    secureStore.setLLMProvider(validatedProvider)
+  })
+
+  // Get Ollama endpoint
+  ipcMain.handle(IPC_CHANNELS.SETTINGS_GET_OLLAMA_ENDPOINT, async () => {
+    return secureStore.getOllamaEndpoint()
+  })
+
+  // Set Ollama endpoint
+  ipcMain.handle(IPC_CHANNELS.SETTINGS_SET_OLLAMA_ENDPOINT, async (_event, url: unknown) => {
+    const validatedUrl = safeValidate(z.string().url(), url, 'ollamaEndpoint')
+    if (validatedUrl === null) {
+      console.warn('Invalid Ollama endpoint URL received')
+      return
+    }
+    console.log(`[Settings] Ollama endpoint set to: ${validatedUrl}`)
+    secureStore.setOllamaEndpoint(validatedUrl)
   })
 
   // Set up device monitor events

@@ -1,0 +1,38 @@
+{
+  "id": "FEAT-004",
+  "type": "feat",
+  "description": "Security Verification, Marketplace Analyzer, and Purchase Decision Engine: Add security verification checklist (Activation Lock, Find My, MDM, carrier lock, IMEI blacklist guidance), marketplace listing analyzer to compare seller claims against inspection results, and deterministic rules engine generating structured purchase recommendations.",
+  "status": "pending",
+  "steps": [
+    "1. Create src/shared/types/security.ts with SecurityVerification interface containing: activationLockStatus ('locked'|'unlocked'|'unknown'), findMyStatus ('enabled'|'disabled'|'unknown'), mdmEnrolled (boolean|null), carrierLockStatus ('unlocked'|'locked'|'unknown'), imeiBlacklistStatus ('clean'|'blacklisted'|'unknown'), verificationSources (object mapping each field to 'usb'|'manual'|'external_service'), manualCheckLinks (object with URLs for Latvia-specific verification sites).",
+    "2. Create src/main/diagnostics/ios/security-verification.ts implementing getSecurityStatus(deviceId: string) that queries: (a) ideviceinfo for ActivationState, (b) ideviceinfo -q com.apple.fmip for Find My status if available, (c) any MDM enrollment indicators. Return SecurityVerification with fields marked 'unknown' when not determinable via USB.",
+    "3. Create src/shared/types/marketplace.ts with MarketplaceListing interface: listingUrl (string|null), pastedDescription (string|null), askingPrice (number), advertisedBatteryHealth (number|null), advertisedModel (string|null), advertisedStorage (string|null), advertisedCondition (string|null), sellerLocation (string, default 'Riga, Latvia'), currency (string, default 'EUR').",
+    "4. Create src/shared/types/decision.ts with PurchaseDecision interface: recommendation (PurchaseRecommendation enum from FEAT-001), deviceConditionScore (number 0-100), batteryConditionScore (number 0-100), hardwareConditionScore (number 0-100), ownershipRiskLevel ('low'|'medium'|'high'|'critical'), priceAttractiveness ('excellent'|'fair'|'overpriced'|'unknown'), inspectionCompleteness (number 0-100), confidenceLevel ('high'|'medium'|'low'), criticalIssues (string[]), warnings (string[]), passedChecks (string[]), suggestedPrice (number|null), negotiationStrategy (string|null), reasoning (string).",
+    "5. Create src/main/decision/rules-engine.ts implementing DecisionEngine class with evaluate(data: InspectionData): PurchaseDecision method. Hard blockers for DO_NOT_BUY: active Activation Lock (confirmed), blacklisted IMEI (confirmed), confirmed stolen, outstanding financing. If critical ownership checks are unverified → FURTHER_VERIFICATION_REQUIRED. Score components based on available diagnostic data, deduct for warnings, missing verifications reduce confidence.",
+    "6. Create src/main/decision/price-analyzer.ts with analyzePriceAttractiveness(asking: number, model: string, storage: string, batteryHealth: number|null, condition: string, location: string): PriceAnalysis function. Use hardcoded reference prices for common iPhone models in Latvia/EU market (can be expanded later). Return assessment and suggested price range.",
+    "7. Create src/main/marketplace/listing-analyzer.ts implementing analyzeListingDiscrepancies(listing: MarketplaceListing, inspection: InspectionData): ListingDiscrepancy[] that compares: advertised model vs detected model, advertised storage vs detected storage, advertised battery health vs measured/reported battery health, advertised condition vs physical inspection findings. Return array of discrepancies with severity.",
+    "8. Add IPC channels in src/shared/ipc-channels.ts: SECURITY_GET_STATUS, MARKETPLACE_ANALYZE_LISTING, DECISION_EVALUATE. Add handlers in ipc-handlers.ts.",
+    "9. Update src/preload/index.ts to expose: getSecurityStatus(deviceId), analyzeMarketplaceListing(listing), evaluatePurchaseDecision(inspectionData).",
+    "10. Create src/renderer/pages/SecurityOwnership.tsx page with: verification checklist table (Activation Lock, Find My, MDM, Carrier Lock, IMEI status), status indicators (green/yellow/red), quick-access links for Latvia: Apple Check Coverage (https://checkcoverage.apple.com), Numuri.lv IMEI verification, carrier check pages (LMT, Tele2, Bite). Show instructions for manual verification when status is 'unknown'.",
+    "11. Create src/renderer/pages/Marketplace.tsx page with form: listing URL input, pasted description textarea, asking price input, advertised battery health input, advertised model/storage/condition dropdowns, seller location input (default Riga, Latvia). Show discrepancy analysis results with highlighted mismatches. Include AI-powered listing analysis if AI is configured.",
+    "12. Create src/renderer/components/decision/PurchaseRecommendation.tsx component displaying: large recommendation badge (BUY green, BUY_IF_DISCOUNTED yellow, FURTHER_VERIFICATION amber, DO_NOT_BUY red), score breakdown cards, critical issues list, warnings list, passed checks list, suggested price, negotiation tips.",
+    "13. Update demo data in src/main/diagnostics/demo/demo-device-data.ts to include security verification status and sample marketplace listing for comprehensive demo.",
+    "14. Write tests in src/main/decision/__tests__/rules-engine.test.ts verifying: DO_NOT_BUY triggers on hard blockers, FURTHER_VERIFICATION when ownership unknown, proper score calculations.",
+    "15. Write tests in src/main/marketplace/__tests__/listing-analyzer.test.ts verifying discrepancy detection for model, storage, battery health mismatches."
+  ],
+  "acceptance_criteria": [
+    "npm run typecheck passes",
+    "npm run test passes including decision engine and listing analyzer tests",
+    "Security page shows verification checklist with status indicators and manual check links",
+    "Marketplace page accepts listing details and highlights discrepancies with inspection",
+    "Decision engine returns appropriate recommendations based on inspection data",
+    "Hard blockers (Activation Lock, blacklisted IMEI) always result in DO_NOT_BUY",
+    "Unknown critical checks result in FURTHER_VERIFICATION_REQUIRED"
+  ],
+  "verification": [
+    "npm run typecheck",
+    "npm run test"
+  ],
+  "blocked_reason": null,
+  "findings": ""
+}

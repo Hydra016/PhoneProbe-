@@ -16,11 +16,18 @@ class IosDeviceMonitor extends EventEmitter {
   private polling: boolean = false
   private pollTimer: ReturnType<typeof setInterval> | null = null
   private devices: Map<string, DeviceState> = new Map()
+  private initialPollComplete: boolean = false
+  private initialPollPromise: Promise<void> | null = null
 
-  start(): void {
+  async start(): Promise<void> {
     if (this.polling) return
     this.polling = true
-    this.poll()
+    console.log('[DeviceMonitor] Starting device monitoring')
+    // Run first poll immediately and wait for it
+    this.initialPollPromise = this.poll()
+    await this.initialPollPromise
+    this.initialPollComplete = true
+    console.log('[DeviceMonitor] Initial poll complete, found', this.devices.size, 'devices')
     this.pollTimer = setInterval(() => this.poll(), POLL_INTERVAL)
   }
 
@@ -33,13 +40,21 @@ class IosDeviceMonitor extends EventEmitter {
   }
 
   getDevices(): Device[] {
-    return Array.from(this.devices.values()).map(state => state.device)
+    const devices = Array.from(this.devices.values()).map(state => state.device)
+    console.log('[DeviceMonitor] getDevices called, returning:', devices.length, 'devices')
+    return devices
   }
 
   private async poll(): Promise<void> {
     try {
       const result = await runIdeviceId()
+      console.log('[DeviceMonitor] idevice_id result:', { 
+        stdout: result.stdout, 
+        stderr: result.stderr, 
+        exitCode: result.exitCode 
+      })
       const udids = parseDeviceList(result.stdout)
+      console.log('[DeviceMonitor] Parsed UDIDs:', udids)
       const now = Date.now()
 
       // Check for new or changed devices
@@ -69,7 +84,8 @@ class IosDeviceMonitor extends EventEmitter {
         }
       }
     } catch (error) {
-      // libimobiledevice might not be installed; silently continue
+      // libimobiledevice might not be installed; log the error
+      console.error('[DeviceMonitor] Poll error:', error)
     }
   }
 

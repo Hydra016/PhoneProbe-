@@ -24,6 +24,28 @@ const electronAPI: ElectronAPI = {
   setSettings: (settings: Partial<SettingsData>) =>
     ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_SET, settings),
 
+  // Secure API Key Settings (Phase 2)
+  getApiKey: (provider: 'openai' | 'ollama') =>
+    ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_GET_API_KEY, provider),
+  
+  setApiKey: (provider: 'openai' | 'ollama', key: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_SET_API_KEY, provider, key),
+  
+  clearApiKey: (provider: 'openai' | 'ollama') =>
+    ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_CLEAR_API_KEY, provider),
+  
+  getLLMSettings: () =>
+    ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_GET_LLM_SETTINGS),
+  
+  setLLMProvider: (provider: 'openai' | 'ollama' | 'none') =>
+    ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_SET_LLM_PROVIDER, provider),
+  
+  getOllamaEndpoint: () =>
+    ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_GET_OLLAMA_ENDPOINT),
+  
+  setOllamaEndpoint: (url: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_SET_OLLAMA_ENDPOINT, url),
+
   // App
   getPlatform: () =>
     ipcRenderer.invoke(IPC_CHANNELS.APP_GET_PLATFORM),

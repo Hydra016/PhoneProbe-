@@ -16,7 +16,7 @@ function createWindow(): void {
     autoHideMenuBar: true,
     titleBarStyle: 'hiddenInset',
     webPreferences: {
-      preload: join(__dirname, '../preload/index.js'),
+      preload: join(__dirname, '../preload/index.cjs'),
       sandbox: true,
       contextIsolation: true,
       nodeIntegration: false
@@ -25,6 +25,10 @@ function createWindow(): void {
 
   mainWindow.on('ready-to-show', () => {
     mainWindow?.show()
+    // Open DevTools in development
+    if (process.env.ELECTRON_RENDERER_URL) {
+      mainWindow?.webContents.openDevTools()
+    }
   })
 
   mainWindow.webContents.setWindowOpenHandler((details) => {
@@ -47,12 +51,12 @@ app.whenReady().then(async () => {
   // Register IPC handlers
   registerIpcHandlers()
 
-  // Create the main window
-  createWindow()
-
-  // Start device monitoring
+  // Start device monitoring and wait for first poll
   const monitor = getDeviceMonitor()
-  monitor.start()
+  await monitor.start()
+
+  // Create the main window after monitor is ready
+  createWindow()
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {

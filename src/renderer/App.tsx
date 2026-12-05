@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { ThemeProvider } from './contexts/ThemeContext'
 import { DeviceProvider } from './contexts/DeviceContext'
 import { DemoProvider } from './contexts/DemoContext'
@@ -11,6 +11,11 @@ export type Page = 'overview' | 'device-info' | 'settings'
 
 function App() {
   const [currentPage, setCurrentPage] = useState<Page>('overview')
+
+  useEffect(() => {
+    console.log('[App] React app mounted')
+    console.log('[App] window.electronAPI:', !!(window as any).electronAPI)
+  }, [])
 
   const renderPage = () => {
     switch (currentPage) {

@@ -19,6 +19,11 @@ export default defineConfig({
       rollupOptions: {
         input: {
           index: resolve(__dirname, 'src/preload/index.ts')
+        },
+        output: {
+          // Sandboxed preloads must be CommonJS; ESM preloads fail to load silently
+          format: 'cjs',
+          entryFileNames: '[name].cjs'
         }
       }
     }

@@ -1,0 +1,60 @@
+{
+  "project_type": "Electron desktop app with React frontend, TypeScript throughout",
+  "language": "TypeScript",
+  "build_system": "electron-vite (Vite for bundling, Electron for runtime)",
+  "test_framework": "vitest",
+  "build_command": "npm run build",
+  "test_command": "npm run typecheck && npm run test",
+  "verification_instructions": "1. Run npm run typecheck to check for TypeScript errors. 2. Run npm run test to run vitest tests. 3. Run npm run dev to manually verify UI changes work.",
+  "snapshot_or_generated_files": null,
+  "environment_constraints": "macOS primary platform. libimobiledevice must be installed via Homebrew. Electron IPC requires explicit allowlisting in preload.ts.",
+  "contribution_requirements": "Use Zod for all new data validation. Redact IMEI/serial before sending to LLM. Never auto-erase device or bypass security. Clearly label AI interpretations vs measured facts. Do not push to git.",
+  "key_patterns": {
+    "ipc_pattern": "1. Define channel in src/shared/ipc-channels.ts with type. 2. Add handler in src/main/ipc-handlers.ts. 3. Expose via preload in src/preload/index.ts. 4. Use via getElectronAPI() in renderer.",
+    "diagnostic_pattern": "DiagnosticResult with id, name, value, status (PASS/FAIL/WARNING/UNKNOWN/UNSUPPORTED/MANUAL_CHECK_REQUIRED), evidenceSource (USB_DIAGNOSTIC/SYSTEM_QUERY/USER_INPUT/DEMO_SIMULATED), timestamp, confidence (HIGH/MEDIUM/LOW), optional rawOutput.",
+    "schema_pattern": "Define Zod schema in src/shared/schemas.ts, export inferred type with Z suffix. Use safeValidate() for external data, strictValidate() for internal.",
+    "component_pattern": "Functional React components in src/renderer/components/ organized by feature (device/, diagnostics/, settings/, ui/, layout/). UI primitives in ui/ folder (button, card, switch).",
+    "page_pattern": "Pages in src/renderer/pages/ receive onNavigate prop for navigation. Sidebar.tsx defines navItems array for navigation.",
+    "command_runner": "Use runCommand() from command-runner.ts with explicit args array (no shell injection). Tools found via TOOL_SEARCH_PATHS."
+  },
+  "relevant_files": [
+    "src/shared/schemas.ts",
+    "src/shared/types/diagnostic.ts",
+    "src/shared/types/device.ts",
+    "src/shared/ipc-channels.ts",
+    "src/main/ipc-handlers.ts",
+    "src/main/diagnostics/ios/ios-diagnostic-provider.ts",
+    "src/main/diagnostics/ios/command-runner.ts",
+    "src/main/diagnostics/ios/ideviceinfo-parser.ts",
+    "src/main/diagnostics/demo/demo-device-data.ts",
+    "src/preload/index.ts",
+    "src/renderer/App.tsx",
+    "src/renderer/components/layout/Sidebar.tsx",
+    "src/renderer/pages/Settings.tsx",
+    "src/renderer/pages/DeviceInfo.tsx",
+    "src/renderer/pages/Overview.tsx",
+    "src/renderer/contexts/DeviceContext.tsx"
+  ],
+  "directory_structure": {
+    "src/main/": "Electron main process - IPC handlers, diagnostics providers, database",
+    "src/main/diagnostics/": "Diagnostic providers (ios/, demo/) and dependency checking",
+    "src/main/diagnostics/ios/": "iOS-specific: command-runner.ts, ideviceinfo-parser.ts, ios-diagnostic-provider.ts, ios-device-monitor.ts",
+    "src/main/database/": "SQLite via better-sqlite3 for inspection history",
+    "src/preload/": "Context bridge exposing electronAPI to renderer",
+    "src/renderer/": "React frontend - App.tsx, pages/, components/, contexts/, hooks/, lib/",
+    "src/renderer/components/ui/": "Reusable UI primitives (button, card, switch)",
+    "src/renderer/pages/": "Top-level pages (Overview, DeviceInfo, Settings)",
+    "src/shared/": "Types, Zod schemas, IPC channel definitions shared between main and renderer"
+  },
+  "libimobiledevice_tools": {
+    "idevice_id": "List connected device UDIDs",
+    "ideviceinfo": "Get device info. Domains: com.apple.mobile.battery, com.apple.disk_usage, com.apple.fmip (Find My), plus general device info",
+    "idevicepair": "Manage device trust (validate, pair, unpair)",
+    "idevicediagnostics": "Advanced diagnostics: GasGauge (battery), mobilegestalt keys, ioreg entries"
+  },
+  "battery_data_via_usb": {
+    "available": ["BatteryCurrentCapacity (level %)", "BatteryIsCharging", "ExternalPowerConnected"],
+    "not_available_via_usb": ["Maximum capacity %", "Cycle count", "Battery health %", "Design capacity", "Temperature", "Voltage", "Manufacturing date", "First use date"],
+    "note": "Advanced battery health requires jailbreak or user screenshot of Settings > Battery > Battery Health"
+  }
+}

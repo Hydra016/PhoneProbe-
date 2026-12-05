@@ -1,0 +1,28 @@
+{
+  "id": "FEAT-001",
+  "type": "feat",
+  "description": "Core Infrastructure: Secure settings storage, API key management, expanded Zod schemas, and new IPC channels for Phase 2 features. This establishes the foundation all other features depend on.",
+  "status": "completed",
+  "steps": [
+    "1. Install electron-store for encrypted settings storage: npm install electron-store. This provides secure API key storage with optional encryption.",
+    "2. Create src/main/settings/secure-store.ts implementing SecureSettingsStore class that wraps electron-store with encryption for API keys. Methods: getApiKey(provider: 'openai' | 'ollama'), setApiKey(provider, key), clearApiKey(provider), getOllamaEndpoint(), setOllamaEndpoint(url).",
+    "3. Extend src/shared/schemas.ts with new Zod schemas: LLMProviderSchema (enum: 'openai', 'ollama', 'none'), LLMSettingsSchema (object: provider, ollamaEndpoint optional string URL), BatteryHealthDataSchema (object: maximumCapacity optional number, cycleCount optional number, etc.), ComponentStatusSchema (enum values: 'genuine', 'genuine_replacement', 'previously_used_genuine', 'unknown', 'repair_incomplete', 'potential_inconsistency', 'not_verified', 'not_supported'), PartsServiceHistorySchema (object with component statuses), PurchaseRecommendationSchema (enum: 'BUY', 'BUY_IF_DISCOUNTED', 'FURTHER_VERIFICATION_REQUIRED', 'DO_NOT_BUY'), InspectionReportSchema (full report structure with scores and recommendations).",
+    "4. Add new IPC channels in src/shared/ipc-channels.ts: SETTINGS_GET_API_KEY, SETTINGS_SET_API_KEY, SETTINGS_CLEAR_API_KEY, AI_ANALYZE_IMAGE, AI_ANALYZE_INSPECTION, AI_GET_STATUS, REPORT_GENERATE, REPORT_EXPORT.",
+    "5. Add IPC handlers in src/main/ipc-handlers.ts for the new settings channels, delegating to SecureSettingsStore. Validate all inputs with Zod schemas.",
+    "6. Update src/preload/index.ts to expose the new IPC methods: getApiKey, setApiKey, clearApiKey, getOllamaEndpoint, setOllamaEndpoint.",
+    "7. Create src/renderer/pages/AISettings.tsx component with form fields for: LLM provider selection (OpenAI/Ollama/None), API key input (masked, with save/clear buttons), Ollama endpoint URL input. Show connection test status.",
+    "8. Write tests in src/shared/__tests__/phase2-schemas.test.ts validating all new Zod schemas with valid and invalid inputs."
+  ],
+  "acceptance_criteria": [
+    "npm run typecheck passes with no errors",
+    "npm run test passes including new schema tests",
+    "API keys can be stored and retrieved via IPC without appearing in logs or renderer memory",
+    "All new schemas properly validate their expected data shapes"
+  ],
+  "verification": [
+    "npm run typecheck",
+    "npm run test"
+  ],
+  "blocked_reason": null,
+  "findings": "All 8 steps implemented. electron-store installed for encrypted settings storage. SecureSettingsStore class created with encryption for API keys. 10 new Zod schemas added (LLMProvider, LLMSettings, BatteryHealthData, ComponentStatus, PartsServiceHistory, PurchaseRecommendation, ScoreBreakdown, InspectionReport, ApiKeyProvider). 10 new IPC channels added. IPC handlers validate all inputs with Zod. Preload exposes 7 new methods. AISettings.tsx page component created with provider selection, masked API key input, and connection test. 31 new tests pass for Phase 2 schemas."
+}

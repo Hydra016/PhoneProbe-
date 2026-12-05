@@ -1,0 +1,37 @@
+{
+  "id": "FEAT-005",
+  "type": "feat",
+  "description": "UI Navigation Updates and Report Generation: Expand sidebar navigation with new sections (Battery, Parts & Repairs, Security & Ownership, Physical Condition, Marketplace, AI Analysis), integrate all pages into the app routing, implement inspection report generation in JSON format with all diagnostic results, AI analysis, and purchase recommendation.",
+  "status": "pending",
+  "steps": [
+    "1. Update src/renderer/App.tsx Page type to include all new pages: 'overview' | 'device-info' | 'battery' | 'parts-repairs' | 'security' | 'physical-condition' | 'marketplace' | 'ai-analysis' | 'settings'. Add imports for all new page components. Update renderPage() switch statement to render each page.",
+    "2. Update src/renderer/components/layout/Sidebar.tsx navItems array to add new navigation items with appropriate icons from lucide-react: Battery (Battery icon), Parts & Repairs (Wrench icon), Security & Ownership (Shield icon), Physical Condition (Camera icon), Marketplace (ShoppingCart icon), AI Analysis (Sparkles icon). Group them logically: Device section (Overview, Device Info, Battery, Parts & Repairs), Verification section (Security & Ownership, Physical Condition), Analysis section (Marketplace, AI Analysis), then Settings.",
+    "3. Create src/shared/types/report.ts with InspectionReport interface: id (string), createdAt (number timestamp), deviceInfo (Device from device.ts), diagnosticResults (DiagnosticResult[]), batteryDiagnostics (BatteryDiagnosticsResult|null), partsServiceHistory (PartsServiceHistory|null), securityVerification (SecurityVerification|null), physicalConditionAnalysis (PhysicalConditionAnalysis|null), marketplaceListing (MarketplaceListing|null), listingDiscrepancies (ListingDiscrepancy[]), aiAnalysis (AIInspectionAnalysis|null), purchaseDecision (PurchaseDecision), unverifiedChecks (string[] listing what couldn't be verified), evidenceSources (object mapping each data point to its source).",
+    "4. Create src/main/report/report-generator.ts implementing ReportGenerator class with generateReport(inspectionData: InspectionData): InspectionReport method. Compile all available data, clearly mark unverified checks, include evidence sources for each data point. Add exportToJson(report: InspectionReport): string method that returns formatted JSON.",
+    "5. Add IPC channels REPORT_GENERATE and REPORT_EXPORT in src/shared/ipc-channels.ts. REPORT_GENERATE returns InspectionReport, REPORT_EXPORT returns JSON string. Add handlers in ipc-handlers.ts.",
+    "6. Update src/preload/index.ts to expose: generateReport(deviceId), exportReport(reportId).",
+    "7. Create src/renderer/components/report/ReportSummary.tsx component showing: device info card, overall recommendation badge, key metrics (battery health, inspection completeness, confidence), critical issues count, timestamp.",
+    "8. Create src/renderer/components/report/ReportDownloadButton.tsx component that calls exportReport() and triggers browser download of the JSON file. Use sanitized device name and timestamp for filename.",
+    "9. Update src/renderer/pages/Overview.tsx to show ReportSummary and ReportDownloadButton when inspection is complete (device connected and diagnostics available). Add 'Generate Full Report' button that navigates to AI Analysis page.",
+    "10. Update src/renderer/pages/AIAnalysis.tsx to include ReportDownloadButton and full report preview showing all sections: device info, diagnostics summary, battery analysis, parts status, security verification, physical condition (if available), marketplace comparison (if entered), AI insights, purchase recommendation.",
+    "11. Update src/renderer/pages/Settings.tsx to show version as '0.2.0 — Phase 2' and add link to AI Settings (the AISettings.tsx created in FEAT-001). Add section for 'Report Settings' placeholder for future PDF export options.",
+    "12. Update package.json version to '0.2.0'.",
+    "13. Write tests in src/main/report/__tests__/report-generator.test.ts verifying: report contains all provided data, unverified checks are listed, evidence sources are tracked, JSON export is valid."
+  ],
+  "acceptance_criteria": [
+    "npm run typecheck passes",
+    "npm run test passes including report generator tests",
+    "Sidebar shows all 8 navigation items organized into logical groups",
+    "All new pages are routable and render without errors",
+    "Report can be generated and downloaded as JSON file",
+    "Report clearly distinguishes measured facts from AI interpretations",
+    "Report lists all unverified checks",
+    "package.json version is updated to 0.2.0"
+  ],
+  "verification": [
+    "npm run typecheck",
+    "npm run test"
+  ],
+  "blocked_reason": null,
+  "findings": ""
+}

@@ -12,6 +12,24 @@ export const IPC_CHANNELS = {
   SETTINGS_GET: 'settings:get',
   SETTINGS_SET: 'settings:set',
 
+  // Secure API Key Settings (Phase 2)
+  SETTINGS_GET_API_KEY: 'settings:get-api-key',
+  SETTINGS_SET_API_KEY: 'settings:set-api-key',
+  SETTINGS_CLEAR_API_KEY: 'settings:clear-api-key',
+  SETTINGS_GET_LLM_SETTINGS: 'settings:get-llm-settings',
+  SETTINGS_SET_LLM_PROVIDER: 'settings:set-llm-provider',
+  SETTINGS_GET_OLLAMA_ENDPOINT: 'settings:get-ollama-endpoint',
+  SETTINGS_SET_OLLAMA_ENDPOINT: 'settings:set-ollama-endpoint',
+
+  // AI Analysis (Phase 2)
+  AI_ANALYZE_IMAGE: 'ai:analyze-image',
+  AI_ANALYZE_INSPECTION: 'ai:analyze-inspection',
+  AI_GET_STATUS: 'ai:get-status',
+
+  // Report Generation (Phase 2)
+  REPORT_GENERATE: 'report:generate',
+  REPORT_EXPORT: 'report:export',
+
   // App
   APP_GET_PLATFORM: 'app:get-platform',
 
@@ -54,6 +72,14 @@ export interface DeviceInfoResult {
   diagnostics: DiagnosticResult[]
 }
 
+// Phase 2: LLM Settings Response (safe for renderer - no raw API keys)
+export interface LLMSettingsResponse {
+  provider: 'openai' | 'ollama' | 'none'
+  ollamaEndpoint: string
+  hasOpenAIKey: boolean
+  hasOllamaKey: boolean
+}
+
 // API exposed to renderer
 export interface ElectronAPI {
   // Diagnostics
@@ -65,6 +91,15 @@ export interface ElectronAPI {
   // Settings
   getSettings: () => Promise<SettingsData>
   setSettings: (settings: Partial<SettingsData>) => Promise<void>
+
+  // Secure API Key Settings (Phase 2)
+  getApiKey: (provider: 'openai' | 'ollama') => Promise<boolean>  // Returns hasKey, not actual key
+  setApiKey: (provider: 'openai' | 'ollama', key: string) => Promise<void>
+  clearApiKey: (provider: 'openai' | 'ollama') => Promise<void>
+  getLLMSettings: () => Promise<LLMSettingsResponse>
+  setLLMProvider: (provider: 'openai' | 'ollama' | 'none') => Promise<void>
+  getOllamaEndpoint: () => Promise<string>
+  setOllamaEndpoint: (url: string) => Promise<void>
 
   // App
   getPlatform: () => Promise<string>

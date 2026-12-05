@@ -22,29 +22,36 @@ export function DeviceProvider({ children }: { children: ReactNode }) {
 
   const refreshDevice = async () => {
     const api = getElectronAPI()
+    console.log('[DeviceContext] refreshDevice called, api:', !!api)
     if (!api) return
 
     setIsLoading(true)
     setError(null)
 
     try {
+      console.log('[DeviceContext] Calling listDevices...')
       const devices = await api.listDevices()
+      console.log('[DeviceContext] listDevices returned:', devices)
       
       if (devices.length > 0) {
         const selectedDevice = devices[0]
         setDevice(selectedDevice)
 
         // Fetch diagnostics for the device
+        console.log('[DeviceContext] Fetching device info for:', selectedDevice.id)
         const info = await api.getDeviceInfo(selectedDevice.id)
         if (info) {
           setDevice(info.device)
           setDiagnostics(info.diagnostics)
+          console.log('[DeviceContext] Got device info:', info.device.marketingName)
         }
       } else {
+        console.log('[DeviceContext] No devices found')
         setDevice(null)
         setDiagnostics([])
       }
     } catch (err) {
+      console.error('[DeviceContext] Error:', err)
       setError(err instanceof Error ? err.message : 'Failed to get device info')
     } finally {
       setIsLoading(false)
