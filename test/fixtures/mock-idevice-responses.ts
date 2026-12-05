@@ -56,3 +56,20 @@ ProductVersion: 16.5
 export const MOCK_IDEVICEPAIR_SUCCESS = `SUCCESS: Validated pairing with device 00008030-001A2D840E44802E`
 
 export const MOCK_IDEVICEPAIR_FAILURE = `ERROR: Device 00008030-001A2D840E44802E is not paired with this host`
+
+export const MOCK_IDEVICEDIAGNOSTICS_GASGAUGE = `
+GasGauge:
+  CycleCount: 456
+  DesignCapacity: 3274
+  NominalChargeCapacity: 2947
+  FullChargeCapacity: 2947
+  Temperature: 2850
+  Voltage: 4150
+  BootVoltage: 3900
+  Capacity: 2500
+`.trim()
+
+export const MOCK_IDEVICEDIAGNOSTICS_GASGAUGE_EMPTY = `
+GasGauge:
+  Error: Not available
+`.trim()

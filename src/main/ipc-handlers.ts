@@ -220,6 +220,68 @@ export function registerIpcHandlers(): void {
     secureStore.setOllamaEndpoint(validatedUrl)
   })
 
+  // ========================================================================
+  // Phase 2: Screenshot Analysis Handlers (placeholder - AI in FEAT-003)
+  // ========================================================================
+
+  // Upload screenshot (stores base64 image temporarily)
+  ipcMain.handle(IPC_CHANNELS.UPLOAD_SCREENSHOT, async (_event, imageBase64: unknown, type: unknown) => {
+    const validatedImage = safeValidate(z.string().min(1), imageBase64, 'imageBase64')
+    const validatedType = safeValidate(z.enum(['battery', 'parts']), type, 'screenshotType')
+    
+    if (validatedImage === null || validatedType === null) {
+      return { success: false, error: 'Invalid image data or type' }
+    }
+    
+    // Validate base64 format (should start with data:image/)
+    if (!validatedImage.startsWith('data:image/')) {
+      return { success: false, error: 'Invalid image format. Expected base64 data URI.' }
+    }
+    
+    // Generate unique ID for this upload
+    const imageId = `${validatedType}-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`
+    
+    console.log(`[Screenshot] Uploaded ${validatedType} screenshot, id: ${imageId}`)
+    
+    return { success: true, imageId }
+  })
+
+  // Analyze battery screenshot (placeholder - actual AI in FEAT-003)
+  ipcMain.handle(IPC_CHANNELS.ANALYZE_BATTERY_SCREENSHOT, async (_event, imageBase64: unknown) => {
+    const validatedImage = safeValidate(z.string().min(1), imageBase64, 'imageBase64')
+    
+    if (validatedImage === null) {
+      return { success: false, pending: false, message: 'Invalid image data' }
+    }
+    
+    // Placeholder response - actual AI analysis will be implemented in FEAT-003
+    console.log('[Screenshot] Battery screenshot analysis requested (AI pending FEAT-003)')
+    
+    return {
+      success: true,
+      pending: true,
+      message: 'Screenshot received. AI analysis will be available after AI integration (FEAT-003).'
+    }
+  })
+
+  // Analyze parts/service screenshot (placeholder - actual AI in FEAT-003)
+  ipcMain.handle(IPC_CHANNELS.ANALYZE_PARTS_SCREENSHOT, async (_event, imageBase64: unknown) => {
+    const validatedImage = safeValidate(z.string().min(1), imageBase64, 'imageBase64')
+    
+    if (validatedImage === null) {
+      return { success: false, pending: false, message: 'Invalid image data' }
+    }
+    
+    // Placeholder response - actual AI analysis will be implemented in FEAT-003
+    console.log('[Screenshot] Parts/service screenshot analysis requested (AI pending FEAT-003)')
+    
+    return {
+      success: true,
+      pending: true,
+      message: 'Screenshot received. AI analysis will be available after AI integration (FEAT-003).'
+    }
+  })
+
   // Set up device monitor events
   const monitor = getDeviceMonitor()
   

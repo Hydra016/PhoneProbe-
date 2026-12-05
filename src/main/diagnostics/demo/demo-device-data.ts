@@ -1,4 +1,6 @@
 import type { Device, DiagnosticResult } from '../../../shared/types'
+import type { PartsServiceHistory } from '../../../shared/types/parts-service'
+import type { BatteryDiagnosticsResult } from '../../../shared/types/battery'
 
 export const DEMO_DEVICE: Device = {
   id: 'demo-device-001',
@@ -17,6 +19,61 @@ export const DEMO_DEVICE_CONTEXT = {
   currencySymbol: '€',
   location: 'Riga, Latvia',
   advertisedBatteryHealth: 90
+}
+
+/** Demo battery diagnostics with both USB-available and manual-check fields */
+export const DEMO_BATTERY_DIAGNOSTICS: BatteryDiagnosticsResult = {
+  level: 85,
+  isCharging: false,
+  externalPowerConnected: true,
+  maximumCapacity: 90,
+  cycleCount: 342,
+  designCapacity: 3274,
+  currentFullChargeCapacity: 2947,
+  temperature: 28.5,
+  voltage: 4150,
+  manufacturer: null,
+  manufacturingDate: null,
+  firstUseDate: null,
+  isReplacement: false,
+  dataSource: 'usb',
+  unavailableFields: ['manufacturer', 'manufacturingDate', 'firstUseDate']
+}
+
+/** Demo parts/service history with some components verified */
+export const DEMO_PARTS_SERVICE_HISTORY: PartsServiceHistory = {
+  battery: {
+    status: 'genuine',
+    source: 'screenshot',
+    notes: 'Original Apple battery'
+  },
+  display: {
+    status: 'genuine_replacement',
+    source: 'screenshot',
+    notes: 'Replaced by Apple Authorized Service Provider'
+  },
+  logicBoard: {
+    status: 'genuine',
+    source: 'screenshot',
+    notes: null
+  },
+  frontCamera: {
+    status: 'genuine',
+    source: 'screenshot',
+    notes: null
+  },
+  rearCameras: {
+    status: 'genuine',
+    source: 'screenshot',
+    notes: null
+  },
+  faceId: {
+    status: 'genuine',
+    source: 'screenshot',
+    notes: null
+  },
+  chargingPort: null, // Not verified - demonstrates MANUAL_CHECK_REQUIRED flow
+  housing: null
 }
 
 export function getDemoDiagnostics(): DiagnosticResult[] {
@@ -102,7 +159,7 @@ export function getDemoDiagnostics(): DiagnosticResult[] {
       confidence: 'HIGH'
     },
 
-    // Battery
+    // Battery - USB Available
     {
       id: 'battery-level',
       name: 'Battery Level',
@@ -113,16 +170,6 @@ export function getDemoDiagnostics(): DiagnosticResult[] {
       confidence: 'HIGH'
     },
     {
-      id: 'battery-health',
-      name: 'Battery Health',
-      value: '90%',
-      status: 'PASS',
-      evidenceSource: 'DEMO_SIMULATED',
-      timestamp,
-      confidence: 'HIGH',
-      rawOutput: 'Matches advertised 90%'
-    },
-    {
       id: 'charging-status',
       name: 'Charging Status',
       value: 'Not Charging',
@@ -130,6 +177,37 @@ export function getDemoDiagnostics(): DiagnosticResult[] {
       evidenceSource: 'DEMO_SIMULATED',
       timestamp,
       confidence: 'HIGH'
+    },
+    {
+      id: 'external-power',
+      name: 'External Power',
+      value: 'Connected',
+      status: 'PASS',
+      evidenceSource: 'DEMO_SIMULATED',
+      timestamp,
+      confidence: 'HIGH'
+    },
+
+    // Battery - Manual Check Required (with demo values to show analysis result)
+    {
+      id: 'battery-health',
+      name: 'Battery Health',
+      value: '90%',
+      status: 'PASS',
+      evidenceSource: 'DEMO_SIMULATED',
+      timestamp,
+      confidence: 'HIGH',
+      rawOutput: 'Maximum capacity matches advertised 90%'
+    },
+    {
+      id: 'battery-cycle-count',
+      name: 'Cycle Count',
+      value: 342,
+      status: 'PASS',
+      evidenceSource: 'DEMO_SIMULATED',
+      timestamp,
+      confidence: 'HIGH',
+      rawOutput: 'Cycle count within normal range (< 500)'
     },
 
     // Carrier

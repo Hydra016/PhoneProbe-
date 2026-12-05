@@ -2,7 +2,7 @@
   "id": "FEAT-002",
   "type": "feat",
   "description": "Advanced Battery Diagnostics and Parts/Service History: Expand battery inspection to query all available USB data (via com.apple.mobile.battery domain and idevicediagnostics GasGauge), document what's accessible vs requires manual verification, implement screenshot upload flow for Battery Health and Parts & Service History screens, create UI for displaying battery details and component inspection table.",
-  "status": "pending",
+  "status": "completed",
   "steps": [
     "1. Extend src/main/diagnostics/ios/command-runner.ts to add runIdeviceDiagnostics(action: 'diagnostics' | 'mobilegestalt' | 'ioreg', args?: string[]) function that wraps idevicediagnostics command.",
     "2. Create src/main/diagnostics/ios/battery-diagnostics.ts implementing getBatteryDiagnostics(deviceId: string) that queries: (a) ideviceinfo -q com.apple.mobile.battery for BatteryCurrentCapacity, BatteryIsCharging, ExternalPowerConnected, (b) idevicediagnostics diagnostics GasGauge for any additional data like CycleCount, DesignCapacity, NominalChargeCapacity if available. Return structured BatteryDiagnosticsResult with available/unavailable fields clearly marked.",

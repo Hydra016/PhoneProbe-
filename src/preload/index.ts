@@ -46,6 +46,16 @@ const electronAPI: ElectronAPI = {
   setOllamaEndpoint: (url: string) =>
     ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_SET_OLLAMA_ENDPOINT, url),
 
+  // Screenshot Analysis (Phase 2)
+  uploadScreenshot: (imageBase64: string, type: 'battery' | 'parts') =>
+    ipcRenderer.invoke(IPC_CHANNELS.UPLOAD_SCREENSHOT, imageBase64, type),
+  
+  analyzeBatteryScreenshot: (imageBase64: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.ANALYZE_BATTERY_SCREENSHOT, imageBase64),
+  
+  analyzePartsScreenshot: (imageBase64: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.ANALYZE_PARTS_SCREENSHOT, imageBase64),
+
   // App
   getPlatform: () =>
     ipcRenderer.invoke(IPC_CHANNELS.APP_GET_PLATFORM),

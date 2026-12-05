@@ -1,4 +1,4 @@
-import { Home, Smartphone, Settings } from 'lucide-react'
+import { Home, Smartphone, Battery, Wrench, Settings } from 'lucide-react'
 import type { Page } from '../../App'
 import { cn } from '../../lib/utils'
 
@@ -10,6 +10,8 @@ interface SidebarProps {
 const navItems = [
   { id: 'overview' as const, label: 'Overview', icon: Home },
   { id: 'device-info' as const, label: 'Device Info', icon: Smartphone },
+  { id: 'battery' as const, label: 'Battery', icon: Battery },
+  { id: 'parts-repairs' as const, label: 'Parts & Repairs', icon: Wrench },
   { id: 'settings' as const, label: 'Settings', icon: Settings }
 ]
 

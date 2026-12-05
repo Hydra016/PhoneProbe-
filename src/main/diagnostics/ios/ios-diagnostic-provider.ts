@@ -3,6 +3,7 @@ import type { Device, DiagnosticResult } from '../../../shared/types'
 import { runIdeviceInfo } from './command-runner'
 import { parseIdeviceInfo, formatStorageSize } from './ideviceinfo-parser'
 import { getMarketingName } from './device-models'
+import { getBatteryDiagnostics, batteryDiagnosticsToResults } from './battery-diagnostics'
 
 export class IosDiagnosticProvider implements DiagnosticProvider {
   readonly name = 'ios'
@@ -161,47 +162,10 @@ export class IosDiagnosticProvider implements DiagnosticProvider {
       })
     }
 
-    // Get battery info
-    const batteryInfo = await runIdeviceInfo(deviceId, 'com.apple.mobile.battery')
-    if (batteryInfo.exitCode === 0) {
-      const data = parseIdeviceInfo(batteryInfo.stdout)
-
-      results.push({
-        id: 'battery-level',
-        name: 'Battery Level',
-        value: data.BatteryCurrentCapacity !== undefined 
-          ? `${data.BatteryCurrentCapacity}%` 
-          : null,
-        status: data.BatteryCurrentCapacity !== undefined ? 'PASS' : 'UNSUPPORTED',
-        evidenceSource: 'USB_DIAGNOSTIC',
-        timestamp,
-        confidence: 'HIGH'
-      })
-
-      results.push({
-        id: 'charging-status',
-        name: 'Charging Status',
-        value: data.BatteryIsCharging !== undefined
-          ? (data.BatteryIsCharging ? 'Charging' : 'Not Charging')
-          : null,
-        status: data.BatteryIsCharging !== undefined ? 'PASS' : 'UNSUPPORTED',
-        evidenceSource: 'USB_DIAGNOSTIC',
-        timestamp,
-        confidence: 'HIGH'
-      })
-    } else {
-      // Battery info often requires elevated permissions
-      results.push({
-        id: 'battery-level',
-        name: 'Battery Level',
-        value: null,
-        status: 'UNSUPPORTED',
-        evidenceSource: 'USB_DIAGNOSTIC',
-        timestamp,
-        confidence: 'LOW',
-        rawOutput: 'Battery information not accessible via USB diagnostics'
-      })
-    }
+    // Get battery info using new battery diagnostics module
+    const batteryDiagnostics = await getBatteryDiagnostics(deviceId)
+    const batteryResults = batteryDiagnosticsToResults(batteryDiagnostics, timestamp)
+    results.push(...batteryResults)
 
     return results
   }

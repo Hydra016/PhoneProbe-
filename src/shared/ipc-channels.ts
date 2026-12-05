@@ -30,6 +30,11 @@ export const IPC_CHANNELS = {
   REPORT_GENERATE: 'report:generate',
   REPORT_EXPORT: 'report:export',
 
+  // Screenshot Analysis (Phase 2)
+  UPLOAD_SCREENSHOT: 'screenshot:upload',
+  ANALYZE_BATTERY_SCREENSHOT: 'screenshot:analyze-battery',
+  ANALYZE_PARTS_SCREENSHOT: 'screenshot:analyze-parts',
+
   // App
   APP_GET_PLATFORM: 'app:get-platform',
 
@@ -72,6 +77,20 @@ export interface DeviceInfoResult {
   diagnostics: DiagnosticResult[]
 }
 
+// Phase 2: Screenshot Upload Response
+export interface ScreenshotUploadResult {
+  success: boolean
+  imageId?: string
+  error?: string
+}
+
+// Phase 2: Screenshot Analysis Response (placeholder - actual AI analysis in FEAT-003)
+export interface ScreenshotAnalysisResult {
+  success: boolean
+  pending: boolean // AI analysis pending, will be implemented in FEAT-003
+  message: string
+}
+
 // Phase 2: LLM Settings Response (safe for renderer - no raw API keys)
 export interface LLMSettingsResponse {
   provider: 'openai' | 'ollama' | 'none'
@@ -80,7 +99,6 @@ export interface LLMSettingsResponse {
   hasOllamaKey: boolean
 }
 
-// API exposed to renderer
 export interface ElectronAPI {
   // Diagnostics
   checkDependencies: () => Promise<DependencyCheckResult>
@@ -100,6 +118,11 @@ export interface ElectronAPI {
   setLLMProvider: (provider: 'openai' | 'ollama' | 'none') => Promise<void>
   getOllamaEndpoint: () => Promise<string>
   setOllamaEndpoint: (url: string) => Promise<void>
+
+  // Screenshot Analysis (Phase 2)
+  uploadScreenshot: (imageBase64: string, type: 'battery' | 'parts') => Promise<ScreenshotUploadResult>
+  analyzeBatteryScreenshot: (imageBase64: string) => Promise<ScreenshotAnalysisResult>
+  analyzePartsScreenshot: (imageBase64: string) => Promise<ScreenshotAnalysisResult>
 
   // App
   getPlatform: () => Promise<string>

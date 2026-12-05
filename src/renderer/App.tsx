@@ -5,9 +5,11 @@ import { DemoProvider } from './contexts/DemoContext'
 import { AppLayout } from './components/layout/AppLayout'
 import { Overview } from './pages/Overview'
 import { DeviceInfo } from './pages/DeviceInfo'
+import { Battery } from './pages/Battery'
+import { PartsRepairs } from './pages/PartsRepairs'
 import { Settings } from './pages/Settings'
 
-export type Page = 'overview' | 'device-info' | 'settings'
+export type Page = 'overview' | 'device-info' | 'battery' | 'parts-repairs' | 'settings'
 
 function App() {
   const [currentPage, setCurrentPage] = useState<Page>('overview')
@@ -23,6 +25,10 @@ function App() {
         return <Overview onNavigate={setCurrentPage} />
       case 'device-info':
         return <DeviceInfo />
+      case 'battery':
+        return <Battery />
+      case 'parts-repairs':
+        return <PartsRepairs />
       case 'settings':
         return <Settings />
       default:

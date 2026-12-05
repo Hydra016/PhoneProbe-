@@ -132,3 +132,21 @@ export async function runIdevicePair(
   }
   return runCommand('idevicepair', args)
 }
+
+/**
+ * Run idevicediagnostics for advanced diagnostics
+ * Supports actions: diagnostics, mobilegestalt, ioreg
+ */
+export async function runIdeviceDiagnostics(
+  action: 'diagnostics' | 'mobilegestalt' | 'ioreg',
+  args: string[] = [],
+  udid?: string
+): Promise<CommandResult> {
+  const fullArgs: string[] = []
+  if (udid) {
+    fullArgs.push('-u', udid)
+  }
+  fullArgs.push(action)
+  fullArgs.push(...args)
+  return runCommand('idevicediagnostics', fullArgs, 15000) // Longer timeout for diagnostics
+}
