@@ -12,6 +12,53 @@ import { runIdeviceInfo, runIdeviceDiagnostics } from '../command-runner'
 const mockedRunIdeviceInfo = vi.mocked(runIdeviceInfo)
 const mockedRunIdeviceDiagnostics = vi.mocked(runIdeviceDiagnostics)
 
+const PLIST_HEADER = `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">`
+
+// Trimmed real output of `idevicediagnostics ioregentry AppleSmartBattery` (iPhone 12, iOS 18)
+const SMART_BATTERY_PLIST = `${PLIST_HEADER}
+<plist version="1.0">
+<dict>
+	<key>IORegistry</key>
+	<dict>
+		<key>AppleRawMaxCapacity</key><integer>2182</integer>
+		<key>BatteryData</key>
+		<dict>
+			<key>LifetimeData</key>
+			<dict>
+				<key>MaximumTemperature</key><integer>589</integer>
+				<key>TotalOperatingTime</key><integer>54732</integer>
+			</dict>
+			<key>Serial</key><string>FG90364CRHPQ6893N</string>
+		</dict>
+		<key>CurrentCapacity</key><integer>98</integer>
+		<key>CycleCount</key><integer>456</integer>
+		<key>DesignCapacity</key><integer>2798</integer>
+		<key>ExternalConnected</key><true/>
+		<key>IsCharging</key><true/>
+		<key>ManufacturerData</key><data>Rkc5MDM0NTJISzNRMjdDMkoAAAA=</data>
+		<key>NominalChargeCapacity</key><integer>2076</integer>
+		<key>Serial</key><string>FG90364CRHPQ6893N</string>
+		<key>Temperature</key><integer>3550</integer>
+		<key>Voltage</key><integer>4329</integer>
+	</dict>
+</dict>
+</plist>`
+
+// Real output format of `idevicediagnostics diagnostics GasGauge`
+const GAS_GAUGE_PLIST = `${PLIST_HEADER}
+<plist version="1.0">
+<dict>
+	<key>GasGauge</key>
+	<dict>
+		<key>CycleCount</key><integer>321</integer>
+		<key>DesignCapacity</key><integer>2798</integer>
+		<key>FullChargeCapacity</key><integer>100</integer>
+		<key>Status</key><string>Success</string>
+	</dict>
+</dict>
+</plist>`
+
 describe('battery-diagnostics', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -69,7 +116,7 @@ BatteryIsCharging: true`,
       expect(result.unavailableFields).toContain('cycleCount')
     })
 
-    it('should parse GasGauge data when available', async () => {
+    it('should parse the AppleSmartBattery IORegistry plist', async () => {
       mockedRunIdeviceInfo.mockResolvedValue({
         stdout: `BatteryCurrentCapacity: 75
 BatteryIsCharging: false`,
@@ -77,27 +124,46 @@ BatteryIsCharging: false`,
         exitCode: 0
       })
 
-      mockedRunIdeviceDiagnostics.mockResolvedValue({
-        stdout: `CycleCount: 456
-DesignCapacity: 3274
-NominalChargeCapacity: 2947
-Temperature: 2850
-Voltage: 4150`,
-        stderr: '',
-        exitCode: 0
+      mockedRunIdeviceDiagnostics.mockImplementation(async (action) => {
+        if (action === 'ioregentry') {
+          return { stdout: SMART_BATTERY_PLIST, stderr: '', exitCode: 0 }
+        }
+        return { stdout: '', stderr: 'unexpected', exitCode: 1 }
       })
 
       const result = await getBatteryDiagnostics('test-device-id')
 
+      expect(mockedRunIdeviceDiagnostics).toHaveBeenCalledWith('ioregentry', ['AppleSmartBattery'], 'test-device-id')
       expect(result.level).toBe(75)
       expect(result.cycleCount).toBe(456)
-      expect(result.designCapacity).toBe(3274)
-      expect(result.currentFullChargeCapacity).toBe(2947)
-      // Temperature should be converted from centi-degrees
-      expect(result.temperature).toBe(28.5)
-      expect(result.voltage).toBe(4150)
-      // Maximum capacity should be calculated
-      expect(result.maximumCapacity).toBe(90) // Math.round(2947/3274 * 100)
+      expect(result.designCapacity).toBe(2798)
+      expect(result.currentFullChargeCapacity).toBe(2076)
+      expect(result.temperature).toBe(35.5)
+      expect(result.voltage).toBe(4329)
+      expect(result.maximumCapacity).toBe(74) // Math.round(2076/2798 * 100)
+      expect(result.serialNumber).toBe('FG90364CRHPQ6893N')
+      expect(result.lifetimeMaxTemperature).toBe(58.9)
+      expect(result.operatingTimeHours).toBe(54732)
+      expect(result.unavailableFields).not.toContain('cycleCount')
+    })
+
+    it('should fall back to the GasGauge plist when IORegistry is unavailable', async () => {
+      mockedRunIdeviceInfo.mockResolvedValue({ stdout: 'BatteryCurrentCapacity: 60', stderr: '', exitCode: 0 })
+
+      mockedRunIdeviceDiagnostics.mockImplementation(async (action) => {
+        if (action === 'diagnostics') {
+          return { stdout: GAS_GAUGE_PLIST, stderr: '', exitCode: 0 }
+        }
+        return { stdout: '', stderr: 'not supported', exitCode: 1 }
+      })
+
+      const result = await getBatteryDiagnostics('test-device-id')
+
+      expect(result.cycleCount).toBe(321)
+      expect(result.designCapacity).toBe(2798)
+      // GasGauge FullChargeCapacity is a percentage, so health can't be computed from it
+      expect(result.currentFullChargeCapacity).toBeNull()
+      expect(result.maximumCapacity).toBeNull()
     })
 
     it('should handle empty ideviceinfo response gracefully', async () => {

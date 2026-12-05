@@ -4,6 +4,7 @@ import { runIdeviceInfo } from './command-runner'
 import { parseIdeviceInfo, formatStorageSize } from './ideviceinfo-parser'
 import { getMarketingName } from './device-models'
 import { getBatteryDiagnostics, batteryDiagnosticsToResults } from './battery-diagnostics'
+import type { BatteryDiagnosticsResult } from '../../../shared/types/battery'
 
 export class IosDiagnosticProvider implements DiagnosticProvider {
   readonly name = 'ios'
@@ -18,7 +19,10 @@ export class IosDiagnosticProvider implements DiagnosticProvider {
     return device.type === 'ios'
   }
 
-  async getDiagnostics(deviceId: string): Promise<DiagnosticResult[]> {
+  async getDiagnostics(
+    deviceId: string,
+    battery?: BatteryDiagnosticsResult
+  ): Promise<DiagnosticResult[]> {
     const results: DiagnosticResult[] = []
     const timestamp = Date.now()
 
@@ -163,7 +167,7 @@ export class IosDiagnosticProvider implements DiagnosticProvider {
     }
 
     // Get battery info using new battery diagnostics module
-    const batteryDiagnostics = await getBatteryDiagnostics(deviceId)
+    const batteryDiagnostics = battery ?? await getBatteryDiagnostics(deviceId)
     const batteryResults = batteryDiagnosticsToResults(batteryDiagnostics, timestamp)
     results.push(...batteryResults)
 

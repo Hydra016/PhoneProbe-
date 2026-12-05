@@ -134,11 +134,22 @@ export async function runIdevicePair(
 }
 
 /**
+ * Copy crash/panic reports from the device into outputDir.
+ * `-k` is mandatory: without it idevicecrashreport deletes the reports from the seller's device.
+ */
+export async function runIdeviceCrashReport(
+  udid: string,
+  outputDir: string
+): Promise<CommandResult> {
+  return runCommand('idevicecrashreport', ['-u', udid, '-k', outputDir], 120000)
+}
+
+/**
  * Run idevicediagnostics for advanced diagnostics
- * Supports actions: diagnostics, mobilegestalt, ioreg
+ * Supports actions: diagnostics, mobilegestalt, ioreg, ioregentry
  */
 export async function runIdeviceDiagnostics(
-  action: 'diagnostics' | 'mobilegestalt' | 'ioreg',
+  action: 'diagnostics' | 'mobilegestalt' | 'ioreg' | 'ioregentry',
   args: string[] = [],
   udid?: string
 ): Promise<CommandResult> {

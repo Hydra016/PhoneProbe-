@@ -73,7 +73,7 @@ const CONDITION_MULTIPLIERS: Record<string, number> = {
  * Battery health price adjustments.
  * Base price assumes ~85% battery health.
  */
-function getBatteryMultiplier(batteryHealth: number | null): number {
+export function getBatteryMultiplier(batteryHealth: number | null): number {
   if (batteryHealth === null) {
     return 0.95 // Unknown battery = slight discount
   }
@@ -203,6 +203,16 @@ export function analyzePriceAttractiveness(
     explanation,
     source: 'Latvia/EU used market reference (2024)'
   }
+}
+
+/**
+ * Built-in reference price (EUR, good condition, ~85% battery) for a model and storage, or null if unknown.
+ */
+export function getReferencePrice(model: string, storage: string | null): number | null {
+  const refData = IPHONE_REFERENCE_PRICES[normalizeModelName(model)]
+  if (!refData) return null
+  const storageMultiplier = storage ? refData.storageMultiplier[normalizeStorage(storage)] ?? 1.0 : 1.0
+  return refData.base * storageMultiplier
 }
 
 /**

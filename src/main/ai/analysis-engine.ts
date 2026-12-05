@@ -24,6 +24,7 @@ export interface AnalysisEngineConfig {
   provider: LLMProvider
   apiKey?: string
   ollamaEndpoint?: string
+  openaiBaseUrl?: string
 }
 
 /**

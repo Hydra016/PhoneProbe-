@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import { IPC_CHANNELS, type ElectronAPI, type SettingsData } from '../shared/ipc-channels'
+import { IPC_CHANNELS, type ElectronAPI, type SettingsData, type AgentDeviceContext } from '../shared/ipc-channels'
 import type { Device } from '../shared/types'
 
 // Allowlisted API exposed to renderer
@@ -85,6 +85,23 @@ const electronAPI: ElectronAPI = {
   exportReport: (report: unknown) =>
     ipcRenderer.invoke(IPC_CHANNELS.REPORT_EXPORT, report),
 
+  // Agent Chat
+  agentSendMessage: (message: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.AGENT_SEND_MESSAGE, message),
+  
+  agentGetHistory: () =>
+    ipcRenderer.invoke(IPC_CHANNELS.AGENT_GET_HISTORY),
+  
+  agentClearHistory: () =>
+    ipcRenderer.invoke(IPC_CHANNELS.AGENT_CLEAR_HISTORY),
+  
+  agentUpdateContext: (context: AgentDeviceContext) =>
+    ipcRenderer.invoke(IPC_CHANNELS.AGENT_UPDATE_CONTEXT, context),
+
+  // Location
+  getLocation: () =>
+    ipcRenderer.invoke(IPC_CHANNELS.LOCATION_GET),
+
   // App
   getPlatform: () =>
     ipcRenderer.invoke(IPC_CHANNELS.APP_GET_PLATFORM),
@@ -124,6 +141,16 @@ const electronAPI: ElectronAPI = {
     ipcRenderer.on(IPC_CHANNELS.DEVICE_TRUST_CHANGED, listener)
     return () => {
       ipcRenderer.removeListener(IPC_CHANNELS.DEVICE_TRUST_CHANGED, listener)
+    }
+  },
+
+  onAgentProgress: (callback: (label: string) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, label: string) => {
+      callback(label)
+    }
+    ipcRenderer.on(IPC_CHANNELS.AGENT_PROGRESS, listener)
+    return () => {
+      ipcRenderer.removeListener(IPC_CHANNELS.AGENT_PROGRESS, listener)
     }
   }
 }

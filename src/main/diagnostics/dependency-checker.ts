@@ -6,7 +6,8 @@ import type { DependencyCheckResult, DependencyStatus } from '../../shared/ipc-c
 
 const execFileAsync = promisify(execFile)
 
-const REQUIRED_TOOLS = ['idevice_id', 'ideviceinfo', 'idevicepair']
+const REQUIRED_TOOLS_IOS = ['idevice_id', 'ideviceinfo', 'idevicepair']
+const OPTIONAL_TOOLS_ANDROID = ['adb']
 
 // Common paths where libimobiledevice tools are installed
 const TOOL_SEARCH_PATHS = [
@@ -16,12 +17,19 @@ const TOOL_SEARCH_PATHS = [
   '/opt/local/bin',         // MacPorts
 ]
 
+// Additional paths for ADB
+const ADB_SEARCH_PATHS = [
+  ...TOOL_SEARCH_PATHS,
+  `${process.env.HOME}/Library/Android/sdk/platform-tools`, // Android Studio default macOS
+  '/opt/android-sdk/platform-tools',            // Common Linux SDK location
+]
+
 /**
  * Find a tool by checking common installation paths directly,
  * since 'which' may not work correctly in Electron's environment.
  */
-function findToolInPaths(tool: string): string | undefined {
-  for (const searchPath of TOOL_SEARCH_PATHS) {
+function findToolInPaths(tool: string, searchPaths: string[] = TOOL_SEARCH_PATHS): string | undefined {
+  for (const searchPath of searchPaths) {
     const fullPath = path.join(searchPath, tool)
     try {
       fs.accessSync(fullPath, fs.constants.X_OK)
@@ -33,9 +41,9 @@ function findToolInPaths(tool: string): string | undefined {
   return undefined
 }
 
-async function checkToolInstalled(tool: string): Promise<DependencyStatus> {
+async function checkToolInstalled(tool: string, searchPaths: string[] = TOOL_SEARCH_PATHS): Promise<DependencyStatus> {
   // First try direct path checking (more reliable in Electron)
-  const foundPath = findToolInPaths(tool)
+  const foundPath = findToolInPaths(tool, searchPaths)
   if (foundPath) {
     return {
       tool,
@@ -49,7 +57,7 @@ async function checkToolInstalled(tool: string): Promise<DependencyStatus> {
     const { stdout } = await execFileAsync('which', [tool], {
       env: {
         ...process.env,
-        PATH: `${TOOL_SEARCH_PATHS.join(':')}:${process.env.PATH || ''}`
+        PATH: `${searchPaths.join(':')}:${process.env.PATH || ''}`
       }
     })
     const toolPath = stdout.trim()
@@ -93,16 +101,24 @@ async function checkHomebrewInstalled(): Promise<boolean> {
 }
 
 export async function checkDependencies(): Promise<DependencyCheckResult> {
-  const toolStatuses = await Promise.all(
-    REQUIRED_TOOLS.map(tool => checkToolInstalled(tool))
+  // Check iOS tools (required)
+  const iosToolStatuses = await Promise.all(
+    REQUIRED_TOOLS_IOS.map(tool => checkToolInstalled(tool, TOOL_SEARCH_PATHS))
+  )
+
+  // Check Android tools (optional, using ADB-specific paths)
+  const androidToolStatuses = await Promise.all(
+    OPTIONAL_TOOLS_ANDROID.map(tool => checkToolInstalled(tool, ADB_SEARCH_PATHS))
   )
 
   const homebrewInstalled = await checkHomebrewInstalled()
-  const allInstalled = toolStatuses.every(s => s.installed)
+  
+  // All iOS tools must be installed; Android tools are optional
+  const allIosInstalled = iosToolStatuses.every(s => s.installed)
 
   return {
-    allInstalled,
-    tools: toolStatuses,
+    allInstalled: allIosInstalled,
+    tools: [...iosToolStatuses, ...androidToolStatuses],
     homebrewInstalled
   }
 }

@@ -29,6 +29,12 @@ export interface BatteryDiagnosticsResult {
   firstUseDate: string | null
   /** Whether the battery has been replaced (often unavailable via USB) */
   isReplacement: boolean | null
+  /** Battery pack serial number (from AppleSmartBattery IORegistry entry) */
+  serialNumber?: string | null
+  /** Highest temperature the battery has ever recorded, in Celsius */
+  lifetimeMaxTemperature?: number | null
+  /** Total time the battery gauge has been operating, in hours */
+  operatingTimeHours?: number | null
   /** Source of the data */
   dataSource: 'usb' | 'screenshot' | 'manual'
   /** List of fields that couldn't be retrieved via USB */

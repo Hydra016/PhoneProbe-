@@ -3,6 +3,7 @@ import { ThemeProvider } from './contexts/ThemeContext'
 import { DeviceProvider } from './contexts/DeviceContext'
 import { DemoProvider } from './contexts/DemoContext'
 import { AppLayout } from './components/layout/AppLayout'
+import { AgentBubble } from './components/agent/AgentBubble'
 import { Overview } from './pages/Overview'
 import { DeviceInfo } from './pages/DeviceInfo'
 import { Battery } from './pages/Battery'
@@ -55,6 +56,7 @@ function App() {
           <AppLayout currentPage={currentPage} onNavigate={setCurrentPage}>
             {renderPage()}
           </AppLayout>
+          <AgentBubble />
         </DeviceProvider>
       </DemoProvider>
     </ThemeProvider>

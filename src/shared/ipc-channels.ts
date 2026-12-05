@@ -40,6 +40,16 @@ export const IPC_CHANNELS = {
   REPORT_GENERATE: 'report:generate',
   REPORT_EXPORT: 'report:export',
 
+  // Agent Chat
+  AGENT_SEND_MESSAGE: 'agent:send-message',
+  AGENT_GET_HISTORY: 'agent:get-history',
+  AGENT_CLEAR_HISTORY: 'agent:clear-history',
+  AGENT_UPDATE_CONTEXT: 'agent:update-context',
+  AGENT_PROGRESS: 'agent:progress',
+
+  // Location
+  LOCATION_GET: 'location:get',
+
   // Screenshot Analysis (Phase 2)
   UPLOAD_SCREENSHOT: 'screenshot:upload',
   ANALYZE_BATTERY_SCREENSHOT: 'screenshot:analyze-battery',
@@ -136,6 +146,36 @@ export type { MarketplaceListing, ListingAnalysisResult, PriceAnalysis } from '.
 export type { PurchaseDecision, InspectionData } from './types/decision'
 export type { InspectionReport, ReportGenerationInput } from './types/report'
 
+// Agent Chat Types
+export interface AgentChatMessage {
+  id: string
+  role: 'user' | 'assistant' | 'system'
+  content: string
+  timestamp: number
+}
+
+export interface AgentDeviceContext {
+  device: Device | null
+  diagnostics: DiagnosticResult[]
+  batteryHealth?: {
+    maximumCapacity?: number
+    cycleCount?: number
+    chargingStatus?: string
+  }
+  sellerClaims?: {
+    askingPrice?: number
+    advertisedBatteryHealth?: number
+    advertisedCondition?: string
+    location?: string
+  }
+}
+
+export interface AgentSendMessageResult {
+  success: boolean
+  message?: AgentChatMessage
+  error?: string
+}
+
 export interface ElectronAPI {
   // Diagnostics
   checkDependencies: () => Promise<DependencyCheckResult>
@@ -179,6 +219,15 @@ export interface ElectronAPI {
   generateReport: (input: import('./types/report').ReportGenerationInput) => Promise<import('./types/report').InspectionReport>
   exportReport: (report: import('./types/report').InspectionReport) => Promise<string>
 
+  // Agent Chat
+  agentSendMessage: (message: string) => Promise<AgentSendMessageResult>
+  agentGetHistory: () => Promise<AgentChatMessage[]>
+  agentClearHistory: () => Promise<void>
+  agentUpdateContext: (context: AgentDeviceContext) => Promise<void>
+
+  // Location
+  getLocation: () => Promise<import('./types/pricing').UserLocation>
+
   // App
   getPlatform: () => Promise<string>
 
@@ -190,6 +239,8 @@ export interface ElectronAPI {
   onDeviceConnected: (callback: (device: Device) => void) => () => void
   onDeviceDisconnected: (callback: (deviceId: string) => void) => () => void
   onDeviceTrustChanged: (callback: (device: Device) => void) => () => void
+  /** Status updates (e.g. "Scanning crash logs…") while the agent runs checks */
+  onAgentProgress: (callback: (label: string) => void) => () => void
 }
 
 declare global {

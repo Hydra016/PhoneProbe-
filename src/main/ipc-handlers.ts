@@ -1,6 +1,6 @@
 import { ipcMain, BrowserWindow } from 'electron'
 import { z } from 'zod'
-import { IPC_CHANNELS, type SettingsData } from '../shared/ipc-channels'
+import { IPC_CHANNELS, type SettingsData, type AgentDeviceContext } from '../shared/ipc-channels'
 import {
   PartialSettingsDataSchema,
   DeviceSchema,
@@ -15,11 +15,17 @@ import {
 import { checkDependencies } from './diagnostics/dependency-checker'
 import { getInstallInstructions } from './diagnostics/install-instructions'
 import { getDeviceMonitor } from './diagnostics/ios/ios-device-monitor'
+import { getAndroidDeviceMonitor } from './diagnostics/android/android-device-monitor'
 import { IosDiagnosticProvider } from './diagnostics/ios/ios-diagnostic-provider'
+import { AndroidDiagnosticProvider } from './diagnostics/android/android-diagnostic-provider'
 import { DemoDiagnosticProvider } from './diagnostics/demo/demo-diagnostic-provider'
 import { getSecureStore } from './settings/secure-store'
 import { AIAnalysisEngine } from './ai/analysis-engine'
-import type { Device } from '../shared/types'
+import { getOrCreateChatSession, getChatSession, clearChatSession } from './ai/agent-chat'
+import { loadMessages, saveMessages, clearMessages } from './ai/chat-memory'
+import { createAgentToolExecutor } from './ai/agent-tools'
+import { getUserLocation } from './location/location-service'
+import type { Device, DiagnosticResult } from '../shared/types'
 
 // In-memory settings (would be persisted to SQLite in production)
 let settings: SettingsData = {
@@ -31,7 +37,63 @@ let settings: SettingsData = {
 const DeviceIdSchema = z.string().min(1)
 
 const iosDiagnosticProvider = new IosDiagnosticProvider()
+const androidDiagnosticProvider = new AndroidDiagnosticProvider()
 const demoDiagnosticProvider = new DemoDiagnosticProvider()
+
+// Kept outside the chat session so context sent before the first message (or after a clear) isn't lost
+let latestAgentContext: AgentDeviceContext = { device: null, diagnostics: [] }
+
+function listCurrentDevices(): Device[] {
+  if (settings.demoMode) {
+    return demoDiagnosticProvider.listDevices()
+  }
+  
+  // Combine iOS and Android devices
+  const iosDevices = getDeviceMonitor().getDevices()
+  const androidDevices = getAndroidDeviceMonitor().getDevices()
+  return [...iosDevices, ...androidDevices]
+}
+
+async function loadDeviceInfo(
+  deviceId: string
+): Promise<{ device: Device; diagnostics: DiagnosticResult[] } | null> {
+  const device = listCurrentDevices().find(d => d.id === deviceId)
+  if (!device) return null
+
+  if (!settings.demoMode && device.connectionStatus === 'connected-untrusted') {
+    return { device, diagnostics: [] }
+  }
+
+  let diagnostics: DiagnosticResult[]
+  
+  if (settings.demoMode) {
+    diagnostics = demoDiagnosticProvider.getDiagnostics()
+  } else if (device.type === 'android') {
+    diagnostics = await androidDiagnosticProvider.getDiagnostics(deviceId)
+  } else {
+    diagnostics = await iosDiagnosticProvider.getDiagnostics(deviceId)
+  }
+
+  return {
+    device,
+    diagnostics: diagnostics.filter(d =>
+      safeValidate(DiagnosticResultSchema, d, 'diagnostic') !== null
+    )
+  }
+}
+
+async function resolveAgentContext(): Promise<AgentDeviceContext> {
+  if (latestAgentContext.device) return latestAgentContext
+
+  const [device] = listCurrentDevices()
+  if (!device) return latestAgentContext
+
+  const info = await loadDeviceInfo(device.id)
+  if (info) {
+    latestAgentContext = { ...latestAgentContext, ...info }
+  }
+  return latestAgentContext
+}
 
 /**
  * Get a configured AI analysis engine based on current settings.
@@ -52,7 +114,8 @@ function getAIAnalysisEngine(): AIAnalysisEngine | null {
     }
     return new AIAnalysisEngine({
       provider: 'openai',
-      apiKey
+      apiKey,
+      openaiBaseUrl: llmSettings.openaiBaseUrl
     })
   }
 
@@ -85,9 +148,13 @@ export function registerIpcHandlers(): void {
       console.log('[IPC] Returning demo devices:', devices.length)
       return devices
     }
-    const monitor = getDeviceMonitor()
-    const devices = monitor.getDevices()
-    console.log('[IPC] Returning real devices:', devices.length)
+    // Combine iOS and Android devices
+    const iosMonitor = getDeviceMonitor()
+    const androidMonitor = getAndroidDeviceMonitor()
+    const iosDevices = iosMonitor.getDevices()
+    const androidDevices = androidMonitor.getDevices()
+    const devices = [...iosDevices, ...androidDevices]
+    console.log('[IPC] Returning real devices:', devices.length, '(iOS:', iosDevices.length, ', Android:', androidDevices.length, ')')
     return devices
   })
 
@@ -100,34 +167,7 @@ export function registerIpcHandlers(): void {
       return null
     }
 
-    if (settings.demoMode) {
-      const devices = demoDiagnosticProvider.listDevices()
-      const device = devices.find(d => d.id === validatedDeviceId)
-      if (!device) return null
-      
-      const diagnostics = demoDiagnosticProvider.getDiagnostics()
-      // Validate diagnostics before returning
-      const validatedDiagnostics = diagnostics.filter(d => 
-        safeValidate(DiagnosticResultSchema, d, 'diagnostic') !== null
-      )
-      return { device, diagnostics: validatedDiagnostics }
-    }
-
-    const monitor = getDeviceMonitor()
-    const devices = monitor.getDevices()
-    const device = devices.find(d => d.id === validatedDeviceId)
-    if (!device) return null
-
-    if (device.connectionStatus === 'connected-untrusted') {
-      return { device, diagnostics: [] }
-    }
-
-    const diagnostics = await iosDiagnosticProvider.getDiagnostics(validatedDeviceId)
-    // Validate diagnostics before returning
-    const validatedDiagnostics = diagnostics.filter(d =>
-      safeValidate(DiagnosticResultSchema, d, 'diagnostic') !== null
-    )
-    return { device, diagnostics: validatedDiagnostics }
+    return loadDeviceInfo(validatedDeviceId)
   })
 
   // Get settings
@@ -568,6 +608,83 @@ export function registerIpcHandlers(): void {
     return generator.exportToJson(report as Parameters<typeof generator.exportToJson>[0])
   })
 
+  // Agent Chat handlers
+  const AGENT_SESSION_ID = 'main-agent-session'
+
+  ipcMain.handle(IPC_CHANNELS.AGENT_SEND_MESSAGE, async (event, message: unknown) => {
+    const validatedMessage = safeValidate(z.string().min(1), message, 'agentMessage')
+    if (!validatedMessage) {
+      return { success: false, error: 'Invalid message' }
+    }
+
+    const secureStore = getSecureStore()
+    const llmSettings = secureStore.getLLMSettings()
+
+    if (llmSettings.provider === 'none') {
+      return { success: false, error: 'AI is not configured. Please set up an API key in Settings.' }
+    }
+
+    try {
+      const apiKey = secureStore.getApiKey(llmSettings.provider as 'openai' | 'ollama')
+      const isNewSession = !getChatSession(AGENT_SESSION_ID)
+      const session = getOrCreateChatSession(AGENT_SESSION_ID, {
+        provider: llmSettings.provider,
+        apiKey,
+        ollamaEndpoint: llmSettings.ollamaEndpoint,
+        openaiBaseUrl: llmSettings.openaiBaseUrl
+      })
+
+      if (isNewSession) {
+        session.loadHistory(await loadMessages(AGENT_SESSION_ID))
+      }
+
+      const context = await resolveAgentContext()
+      session.updateDeviceContext(context)
+
+      const executeTool = createAgentToolExecutor({
+        getDevice: async () => listCurrentDevices()[0] ?? null,
+        isDemoMode: () => settings.demoMode,
+        onProgress: label => {
+          if (!event.sender.isDestroyed()) {
+            event.sender.send(IPC_CHANNELS.AGENT_PROGRESS, label)
+          }
+        },
+        onInspectionComplete: report => session.setLatestInspection(report),
+        getLatestInspection: () => session.getLatestInspection()
+      })
+      const response = await session.sendMessage(validatedMessage, executeTool)
+
+      // Persist the user message and the reply (the last two history entries)
+      await saveMessages(AGENT_SESSION_ID, session.getHistory().slice(-2), context.device?.id)
+
+      return { success: true, message: response }
+    } catch (error) {
+      console.error('[Agent] Error sending message:', error)
+      return { 
+        success: false, 
+        error: error instanceof Error ? error.message : 'Failed to get AI response' 
+      }
+    }
+  })
+
+  ipcMain.handle(IPC_CHANNELS.LOCATION_GET, async () => getUserLocation())
+
+  ipcMain.handle(IPC_CHANNELS.AGENT_GET_HISTORY, async () => {
+    const session = getChatSession(AGENT_SESSION_ID)
+    return session ? session.getHistory() : await loadMessages(AGENT_SESSION_ID)
+  })
+
+  ipcMain.handle(IPC_CHANNELS.AGENT_CLEAR_HISTORY, async () => {
+    clearChatSession(AGENT_SESSION_ID)
+    await clearMessages(AGENT_SESSION_ID)
+  })
+
+  ipcMain.handle(IPC_CHANNELS.AGENT_UPDATE_CONTEXT, async (_event, context: unknown) => {
+    if (!context || typeof context !== 'object') return
+    latestAgentContext = context as AgentDeviceContext
+    getChatSession(AGENT_SESSION_ID)?.updateDeviceContext(latestAgentContext)
+  })
+
   // Set up device monitor events
   const monitor = getDeviceMonitor()
   
@@ -588,6 +705,33 @@ export function registerIpcHandlers(): void {
   })
 
   monitor.on('device-trust-changed', (device: Device) => {
+    if (settings.demoMode) return
+    const windows = BrowserWindow.getAllWindows()
+    windows.forEach(w => {
+      w.webContents.send(IPC_CHANNELS.DEVICE_TRUST_CHANGED, device)
+    })
+  })
+
+  // Set up Android device monitor events
+  const androidMonitor = getAndroidDeviceMonitor()
+
+  androidMonitor.on('device-connected', (device: Device) => {
+    if (settings.demoMode) return
+    const windows = BrowserWindow.getAllWindows()
+    windows.forEach(w => {
+      w.webContents.send(IPC_CHANNELS.DEVICE_CONNECTED, device)
+    })
+  })
+
+  androidMonitor.on('device-disconnected', (deviceId: string) => {
+    if (settings.demoMode) return
+    const windows = BrowserWindow.getAllWindows()
+    windows.forEach(w => {
+      w.webContents.send(IPC_CHANNELS.DEVICE_DISCONNECTED, deviceId)
+    })
+  })
+
+  androidMonitor.on('device-trust-changed', (device: Device) => {
     if (settings.demoMode) return
     const windows = BrowserWindow.getAllWindows()
     windows.forEach(w => {

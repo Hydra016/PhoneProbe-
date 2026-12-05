@@ -3,6 +3,7 @@ import { join } from 'path'
 import { registerIpcHandlers } from './ipc-handlers'
 import { initDatabase } from './database/database'
 import { getDeviceMonitor } from './diagnostics/ios/ios-device-monitor'
+import { getAndroidDeviceMonitor } from './diagnostics/android/android-device-monitor'
 
 let mainWindow: BrowserWindow | null = null
 
@@ -55,7 +56,11 @@ app.whenReady().then(async () => {
   const monitor = getDeviceMonitor()
   await monitor.start()
 
-  // Create the main window after monitor is ready
+  // Start Android device monitoring in parallel
+  const androidMonitor = getAndroidDeviceMonitor()
+  await androidMonitor.start()
+
+  // Create the main window after monitors are ready
   createWindow()
 
   app.on('activate', () => {
@@ -69,6 +74,10 @@ app.on('window-all-closed', () => {
   // Stop device monitoring
   const monitor = getDeviceMonitor()
   monitor.stop()
+
+  // Stop Android device monitoring
+  const androidMonitor = getAndroidDeviceMonitor()
+  androidMonitor.stop()
 
   if (process.platform !== 'darwin') {
     app.quit()
