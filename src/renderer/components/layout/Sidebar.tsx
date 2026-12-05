@@ -1,4 +1,4 @@
-import { Home, Smartphone, Battery, Wrench, Settings, Camera, Brain } from 'lucide-react'
+import { Home, Smartphone, Battery, Wrench, Settings, Camera, Brain, Shield, ShoppingCart } from 'lucide-react'
 import type { Page } from '../../App'
 import { cn } from '../../lib/utils'
 
@@ -13,6 +13,8 @@ const navItems = [
   { id: 'battery' as const, label: 'Battery', icon: Battery },
   { id: 'parts-repairs' as const, label: 'Parts & Repairs', icon: Wrench },
   { id: 'physical-condition' as const, label: 'Physical', icon: Camera },
+  { id: 'security-ownership' as const, label: 'Security', icon: Shield },
+  { id: 'marketplace' as const, label: 'Marketplace', icon: ShoppingCart },
   { id: 'ai-analysis' as const, label: 'AI Analysis', icon: Brain },
   { id: 'settings' as const, label: 'Settings', icon: Settings }
 ]

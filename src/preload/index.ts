@@ -66,6 +66,18 @@ const electronAPI: ElectronAPI = {
   getAIStatus: () =>
     ipcRenderer.invoke(IPC_CHANNELS.AI_GET_STATUS),
 
+  // Security Verification (Phase 2 - FEAT-004)
+  getSecurityStatus: (deviceId: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.SECURITY_GET_STATUS, deviceId),
+
+  // Marketplace Analysis (Phase 2 - FEAT-004)
+  analyzeMarketplaceListing: (listing: unknown, inspection: unknown) =>
+    ipcRenderer.invoke(IPC_CHANNELS.MARKETPLACE_ANALYZE_LISTING, listing, inspection),
+
+  // Decision Engine (Phase 2 - FEAT-004)
+  evaluatePurchaseDecision: (inspectionData: unknown) =>
+    ipcRenderer.invoke(IPC_CHANNELS.DECISION_EVALUATE, inspectionData),
+
   // App
   getPlatform: () =>
     ipcRenderer.invoke(IPC_CHANNELS.APP_GET_PLATFORM),

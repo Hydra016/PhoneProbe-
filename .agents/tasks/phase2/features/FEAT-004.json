@@ -2,7 +2,7 @@
   "id": "FEAT-004",
   "type": "feat",
   "description": "Security Verification, Marketplace Analyzer, and Purchase Decision Engine: Add security verification checklist (Activation Lock, Find My, MDM, carrier lock, IMEI blacklist guidance), marketplace listing analyzer to compare seller claims against inspection results, and deterministic rules engine generating structured purchase recommendations.",
-  "status": "pending",
+  "status": "completed",
   "steps": [
     "1. Create src/shared/types/security.ts with SecurityVerification interface containing: activationLockStatus ('locked'|'unlocked'|'unknown'), findMyStatus ('enabled'|'disabled'|'unknown'), mdmEnrolled (boolean|null), carrierLockStatus ('unlocked'|'locked'|'unknown'), imeiBlacklistStatus ('clean'|'blacklisted'|'unknown'), verificationSources (object mapping each field to 'usb'|'manual'|'external_service'), manualCheckLinks (object with URLs for Latvia-specific verification sites).",
     "2. Create src/main/diagnostics/ios/security-verification.ts implementing getSecurityStatus(deviceId: string) that queries: (a) ideviceinfo for ActivationState, (b) ideviceinfo -q com.apple.fmip for Find My status if available, (c) any MDM enrollment indicators. Return SecurityVerification with fields marked 'unknown' when not determinable via USB.",

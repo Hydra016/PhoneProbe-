@@ -473,6 +473,69 @@ export function registerIpcHandlers(): void {
     }
   })
 
+  // ========================================================================
+  // Phase 2: Security Verification, Marketplace Analysis, Decision Engine (FEAT-004)
+  // ========================================================================
+
+  // Security get status
+  ipcMain.handle(IPC_CHANNELS.SECURITY_GET_STATUS, async (_event, deviceId: unknown) => {
+    const validatedDeviceId = safeValidate(z.string().min(1), deviceId, 'deviceId')
+    if (validatedDeviceId === null) {
+      console.warn('Invalid deviceId received in getSecurityStatus')
+      const { createDefaultSecurityVerification } = await import('../shared/types/security')
+      return createDefaultSecurityVerification()
+    }
+
+    if (settings.demoMode) {
+      const { getDemoSecurityStatus } = await import('./diagnostics/ios/security-verification')
+      return getDemoSecurityStatus()
+    }
+
+    const { getSecurityStatus } = await import('./diagnostics/ios/security-verification')
+    return getSecurityStatus(validatedDeviceId)
+  })
+
+  // Marketplace analyze listing
+  ipcMain.handle(IPC_CHANNELS.MARKETPLACE_ANALYZE_LISTING, async (_event, listing: unknown, inspection: unknown) => {
+    const { MarketplaceListingSchema, InspectionDataSchema } = await import('../shared/schemas')
+    
+    const validatedListing = safeValidate(MarketplaceListingSchema, listing, 'listing')
+    const validatedInspection = safeValidate(InspectionDataSchema, inspection, 'inspection')
+
+    if (validatedListing === null || validatedInspection === null) {
+      console.warn('Invalid data received in analyzeMarketplaceListing')
+      return {
+        discrepancies: [],
+        hasCriticalDiscrepancies: false,
+        hasWarningDiscrepancies: false,
+        matchedFields: [],
+        unverifiableFields: ['Unable to analyze - invalid data']
+      }
+    }
+
+    const { analyzeListingDiscrepancies } = await import('./marketplace/listing-analyzer')
+    return analyzeListingDiscrepancies(validatedListing, validatedInspection)
+  })
+
+  // Decision evaluate
+  ipcMain.handle(IPC_CHANNELS.DECISION_EVALUATE, async (_event, inspectionData: unknown) => {
+    const { InspectionDataSchema } = await import('../shared/schemas')
+    
+    const validatedData = safeValidate(InspectionDataSchema, inspectionData, 'inspectionData')
+
+    if (validatedData === null) {
+      console.warn('Invalid data received in evaluatePurchaseDecision')
+      const { DecisionEngine } = await import('./decision/rules-engine')
+      const { createDefaultInspectionData } = await import('../shared/types/decision')
+      const engine = new DecisionEngine()
+      return engine.evaluate(createDefaultInspectionData())
+    }
+
+    const { DecisionEngine } = await import('./decision/rules-engine')
+    const engine = new DecisionEngine()
+    return engine.evaluate(validatedData)
+  })
+
   // Set up device monitor events
   const monitor = getDeviceMonitor()
   

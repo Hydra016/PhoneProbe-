@@ -263,6 +263,49 @@ export const InspectionReportSchema = z.object({
 export const ApiKeyProviderSchema = z.enum(['openai', 'ollama'])
 
 // ============================================================================
+// Phase 2: Marketplace & Decision Schemas (FEAT-004)
+// ============================================================================
+
+/** Marketplace listing from seller */
+export const MarketplaceListingSchema = z.object({
+  listingUrl: z.string().nullable(),
+  pastedDescription: z.string().nullable(),
+  askingPrice: z.number().min(0),
+  advertisedBatteryHealth: z.number().min(0).max(100).nullable(),
+  advertisedModel: z.string().nullable(),
+  advertisedStorage: z.string().nullable(),
+  advertisedCondition: z.string().nullable(),
+  sellerLocation: z.string(),
+  currency: z.string()
+})
+
+/** Inspection data for decision engine */
+export const InspectionDataSchema = z.object({
+  model: z.string().nullable(),
+  storage: z.string().nullable(),
+  osVersion: z.string().nullable(),
+  batteryHealth: z.number().min(0).max(100).nullable(),
+  batteryCycleCount: z.number().int().min(0).nullable(),
+  isActivated: z.boolean().nullable(),
+  activationLockStatus: z.enum(['locked', 'unlocked', 'unknown']),
+  findMyStatus: z.enum(['enabled', 'disabled', 'unknown']),
+  mdmEnrolled: z.boolean().nullable(),
+  carrierLockStatus: z.enum(['unlocked', 'locked', 'unknown']),
+  imeiBlacklistStatus: z.enum(['clean', 'blacklisted', 'unknown']),
+  physicalCondition: z.enum(['excellent', 'good', 'fair', 'poor']).nullable(),
+  allPartsGenuine: z.boolean().nullable(),
+  hasReplacedParts: z.boolean(),
+  hasUnknownParts: z.boolean(),
+  warningCount: z.number().int().min(0),
+  failCount: z.number().int().min(0),
+  passCount: z.number().int().min(0),
+  unknownCount: z.number().int().min(0),
+  askingPrice: z.number().min(0).nullable(),
+  currency: z.string(),
+  location: z.string()
+})
+
+// ============================================================================
 // Phase 2: AI Analysis Response Schemas (FEAT-003)
 // ============================================================================
 
@@ -450,6 +493,8 @@ export type PurchaseRecommendationZ = z.infer<typeof PurchaseRecommendationSchem
 export type ScoreBreakdownZ = z.infer<typeof ScoreBreakdownSchema>
 export type InspectionReportZ = z.infer<typeof InspectionReportSchema>
 export type ApiKeyProviderZ = z.infer<typeof ApiKeyProviderSchema>
+export type MarketplaceListingZ = z.infer<typeof MarketplaceListingSchema>
+export type InspectionDataZ = z.infer<typeof InspectionDataSchema>
 
 // Phase 2 AI analysis type exports (FEAT-003)
 export type BatteryScreenshotAnalysisZ = z.infer<typeof BatteryScreenshotAnalysisSchema>

@@ -26,6 +26,15 @@ export const IPC_CHANNELS = {
   AI_ANALYZE_INSPECTION: 'ai:analyze-inspection',
   AI_GET_STATUS: 'ai:get-status',
 
+  // Security Verification (Phase 2 - FEAT-004)
+  SECURITY_GET_STATUS: 'security:get-status',
+
+  // Marketplace Analysis (Phase 2 - FEAT-004)
+  MARKETPLACE_ANALYZE_LISTING: 'marketplace:analyze-listing',
+
+  // Decision Engine (Phase 2 - FEAT-004)
+  DECISION_EVALUATE: 'decision:evaluate',
+
   // Report Generation (Phase 2)
   REPORT_GENERATE: 'report:generate',
   REPORT_EXPORT: 'report:export',
@@ -120,6 +129,11 @@ export interface LLMSettingsResponse {
   hasOllamaKey: boolean
 }
 
+// Phase 2: Security Verification Types (FEAT-004)
+export type { SecurityVerification } from './types/security'
+export type { MarketplaceListing, ListingAnalysisResult, PriceAnalysis } from './types/marketplace'
+export type { PurchaseDecision, InspectionData } from './types/decision'
+
 export interface ElectronAPI {
   // Diagnostics
   checkDependencies: () => Promise<DependencyCheckResult>
@@ -149,6 +163,15 @@ export interface ElectronAPI {
   analyzeImage: (type: 'battery' | 'parts' | 'physical', imageBase64: string) => Promise<AIImageAnalysisResult>
   analyzeInspection: (data: { diagnostics: unknown[]; batteryData?: unknown; partsHistory?: unknown; physicalCondition?: unknown }) => Promise<AIInspectionAnalysisResult>
   getAIStatus: () => Promise<AIStatusResult>
+
+  // Security Verification (Phase 2 - FEAT-004)
+  getSecurityStatus: (deviceId: string) => Promise<import('./types/security').SecurityVerification>
+
+  // Marketplace Analysis (Phase 2 - FEAT-004)
+  analyzeMarketplaceListing: (listing: import('./types/marketplace').MarketplaceListing, inspection: import('./types/decision').InspectionData) => Promise<import('./types/marketplace').ListingAnalysisResult>
+
+  // Decision Engine (Phase 2 - FEAT-004)
+  evaluatePurchaseDecision: (inspectionData: import('./types/decision').InspectionData) => Promise<import('./types/decision').PurchaseDecision>
 
   // App
   getPlatform: () => Promise<string>

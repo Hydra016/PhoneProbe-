@@ -1,6 +1,8 @@
 import type { Device, DiagnosticResult } from '../../../shared/types'
 import type { PartsServiceHistory } from '../../../shared/types/parts-service'
 import type { BatteryDiagnosticsResult } from '../../../shared/types/battery'
+import type { SecurityVerification } from '../../../shared/types/security'
+import type { MarketplaceListing } from '../../../shared/types/marketplace'
 
 export const DEMO_DEVICE: Device = {
   id: 'demo-device-001',
@@ -74,6 +76,42 @@ export const DEMO_PARTS_SERVICE_HISTORY: PartsServiceHistory = {
   },
   chargingPort: null, // Not verified - demonstrates MANUAL_CHECK_REQUIRED flow
   housing: null
+}
+
+/** Demo security verification status */
+export const DEMO_SECURITY_VERIFICATION: SecurityVerification = {
+  activationLockStatus: 'unlocked',
+  findMyStatus: 'disabled',
+  mdmEnrolled: false,
+  carrierLockStatus: 'unlocked',
+  imeiBlacklistStatus: 'unknown', // Can't verify via USB, requires external service
+  verificationSources: {
+    activationLock: 'usb',
+    findMy: 'usb',
+    mdm: 'usb',
+    carrierLock: 'usb',
+    imeiBlacklist: null
+  },
+  manualCheckLinks: {
+    appleCoverage: 'https://checkcoverage.apple.com',
+    imeiCheck: 'https://www.numuri.lv',
+    lmtCheck: 'https://www.lmt.lv',
+    tele2Check: 'https://www.tele2.lv',
+    biteCheck: 'https://www.bite.lv'
+  }
+}
+
+/** Demo marketplace listing for comprehensive demo */
+export const DEMO_MARKETPLACE_LISTING: MarketplaceListing = {
+  listingUrl: 'https://ss.lv/msg/electronics/phones/iphone/demo-12345.html',
+  pastedDescription: 'Selling iPhone 17, 256GB, in excellent condition. Battery health 90%. Always kept in case. Original box included.',
+  askingPrice: 700,
+  advertisedBatteryHealth: 90,
+  advertisedModel: 'iPhone 17',
+  advertisedStorage: '256 GB',
+  advertisedCondition: 'excellent',
+  sellerLocation: 'Riga, Latvia',
+  currency: 'EUR'
 }
 
 export function getDemoDiagnostics(): DiagnosticResult[] {
