@@ -1,6 +1,9 @@
 import { useState, useCallback, useEffect } from 'react'
 import { useDevice } from '../contexts/DeviceContext'
+import { useDemo } from '../contexts/DemoContext'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card'
+import { Button } from '../components/ui/button'
+import { ReportDownloadButton } from '../components/report/ReportDownloadButton'
 import { 
   Brain, 
   AlertCircle, 
@@ -13,7 +16,14 @@ import {
   MessageSquare,
   ShieldAlert,
   TrendingUp,
-  TrendingDown
+  TrendingDown,
+  Smartphone,
+  Battery,
+  Wrench,
+  Shield,
+  Camera,
+  ShoppingCart,
+  FileJson
 } from 'lucide-react'
 import { cn } from '../lib/utils'
 import { getElectronAPI } from '../lib/electron-api'
@@ -23,6 +33,7 @@ import type {
   AIRiskFactorZ, 
   AIFollowUpQuestionZ 
 } from '../../shared/schemas'
+import type { InspectionReport, ReportGenerationInput } from '../../shared/types/report'
 
 type Severity = 'INFO' | 'WARNING' | 'CRITICAL'
 type Likelihood = 'LOW' | 'MEDIUM' | 'HIGH'
@@ -92,10 +103,12 @@ function getRecommendationLabel(rec: string) {
 
 export function AIAnalysis() {
   const { device, diagnostics, isLoading } = useDevice()
+  const { isDemo } = useDemo()
   const [isAnalyzing, setIsAnalyzing] = useState(false)
   const [analysisResult, setAnalysisResult] = useState<AIInspectionAnalysisZ | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [aiStatus, setAIStatus] = useState<{ configured: boolean; provider: string } | null>(null)
+  const [report, setReport] = useState<InspectionReport | null>(null)
 
   // Check AI status on mount
   useEffect(() => {
@@ -112,6 +125,31 @@ export function AIAnalysis() {
     }
     checkAIStatus()
   }, [])
+
+  // Generate base report when device connects
+  useEffect(() => {
+    const generateBaseReport = async () => {
+      if (!device || diagnostics.length === 0) return
+      
+      try {
+        const api = getElectronAPI()
+        if (!api) return
+
+        const input: ReportGenerationInput = {
+          device,
+          diagnostics,
+          isDemo
+        }
+
+        const generatedReport = await api.generateReport(input)
+        setReport(generatedReport)
+      } catch (err) {
+        console.error('[AIAnalysis] Failed to generate base report:', err)
+      }
+    }
+
+    generateBaseReport()
+  }, [device, diagnostics, isDemo])
 
   const handleAnalyze = useCallback(async () => {
     if (!device || diagnostics.length === 0) {
@@ -133,7 +171,21 @@ export function AIAnalysis() {
       })
 
       if (result.success && result.data) {
-        setAnalysisResult(result.data as AIInspectionAnalysisZ)
+        const aiAnalysis = result.data as AIInspectionAnalysisZ
+        setAnalysisResult(aiAnalysis)
+        
+        // Update report with AI analysis
+        if (report) {
+          const updatedReport: InspectionReport = {
+            ...report,
+            aiAnalysis,
+            evidenceSources: {
+              ...report.evidenceSources,
+              aiAnalysis: 'AI_INTERPRETATION'
+            }
+          }
+          setReport(updatedReport)
+        }
       } else {
         setError(result.error || 'Analysis failed')
       }
@@ -143,7 +195,7 @@ export function AIAnalysis() {
     } finally {
       setIsAnalyzing(false)
     }
-  }, [device, diagnostics])
+  }, [device, diagnostics, report])
 
   if (isLoading) {
     return (
@@ -176,11 +228,19 @@ export function AIAnalysis() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">AI Inspection Analysis</h1>
-        <p className="text-sm text-muted-foreground">
-          {device.marketingName} — Comprehensive AI-powered assessment
-        </p>
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">AI Inspection Analysis</h1>
+          <p className="text-sm text-muted-foreground">
+            {device.marketingName} — Comprehensive AI-powered assessment
+          </p>
+        </div>
+        {report && (
+          <ReportDownloadButton 
+            report={report} 
+            deviceName={device.marketingName}
+          />
+        )}
       </div>
 
       {/* AI Status */}
@@ -221,28 +281,23 @@ export function AIAnalysis() {
             </ul>
           </div>
 
-          <button
+          <Button
             onClick={handleAnalyze}
             disabled={isAnalyzing || (aiStatus !== null && !aiStatus.configured)}
-            className={cn(
-              'w-full py-2 px-4 rounded-md font-medium transition-colors',
-              'bg-primary text-primary-foreground hover:bg-primary/90',
-              'disabled:opacity-50 disabled:cursor-not-allowed',
-              'flex items-center justify-center gap-2'
-            )}
+            className="w-full"
           >
             {isAnalyzing ? (
               <>
-                <RefreshCw className="h-4 w-4 animate-spin" />
+                <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
                 Analyzing...
               </>
             ) : (
               <>
-                <Brain className="h-4 w-4" />
+                <Brain className="mr-2 h-4 w-4" />
                 Generate AI Analysis
               </>
             )}
-          </button>
+          </Button>
 
           {error && (
             <div className="bg-red-50 dark:bg-red-950 border border-red-200 dark:border-red-800 rounded-lg p-4">
@@ -251,6 +306,189 @@ export function AIAnalysis() {
           )}
         </CardContent>
       </Card>
+
+      {/* Full Report Preview - Shows all sections */}
+      {report && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-lg flex items-center gap-2">
+              <FileJson className="h-5 w-5" />
+              Report Preview
+            </CardTitle>
+            <CardDescription>
+              Summary of all inspection data collected
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {/* Device Info */}
+            <div className="p-3 rounded-lg bg-muted/50">
+              <div className="flex items-center gap-2 mb-2">
+                <Smartphone className="h-4 w-4" />
+                <span className="font-medium">Device Info</span>
+              </div>
+              <div className="text-sm text-muted-foreground grid grid-cols-2 gap-2">
+                <div>Model: {report.deviceInfo.marketingName}</div>
+                <div>iOS: {report.deviceInfo.osVersion ?? 'Unknown'}</div>
+              </div>
+            </div>
+
+            {/* Diagnostics Summary */}
+            <div className="p-3 rounded-lg bg-muted/50">
+              <div className="flex items-center gap-2 mb-2">
+                <CheckCircle2 className="h-4 w-4" />
+                <span className="font-medium">Diagnostics</span>
+              </div>
+              <div className="text-sm text-muted-foreground flex gap-4">
+                <span className="text-green-600">{report.diagnosticResults.filter(d => d.status === 'PASS').length} Passed</span>
+                <span className="text-red-600">{report.diagnosticResults.filter(d => d.status === 'FAIL').length} Failed</span>
+                <span className="text-yellow-600">{report.diagnosticResults.filter(d => d.status === 'WARNING').length} Warnings</span>
+              </div>
+            </div>
+
+            {/* Battery */}
+            <div className="p-3 rounded-lg bg-muted/50">
+              <div className="flex items-center gap-2 mb-2">
+                <Battery className="h-4 w-4" />
+                <span className="font-medium">Battery</span>
+                {!report.batteryDiagnostics && (
+                  <span className="text-xs bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200 px-2 py-0.5 rounded">
+                    Not Verified
+                  </span>
+                )}
+              </div>
+              <p className="text-sm text-muted-foreground">
+                {report.batteryDiagnostics 
+                  ? `Health: ${report.batteryDiagnostics.maximumCapacity ?? 'Unknown'}% | Cycles: ${report.batteryDiagnostics.cycleCount ?? 'Unknown'}`
+                  : 'Add battery screenshot for full analysis'
+                }
+              </p>
+            </div>
+
+            {/* Parts & Service */}
+            <div className="p-3 rounded-lg bg-muted/50">
+              <div className="flex items-center gap-2 mb-2">
+                <Wrench className="h-4 w-4" />
+                <span className="font-medium">Parts & Service History</span>
+                {!report.partsServiceHistory && (
+                  <span className="text-xs bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200 px-2 py-0.5 rounded">
+                    Not Verified
+                  </span>
+                )}
+              </div>
+              <p className="text-sm text-muted-foreground">
+                {report.partsServiceHistory 
+                  ? 'Parts history captured'
+                  : 'Add parts screenshot for full analysis'
+                }
+              </p>
+            </div>
+
+            {/* Security */}
+            <div className="p-3 rounded-lg bg-muted/50">
+              <div className="flex items-center gap-2 mb-2">
+                <Shield className="h-4 w-4" />
+                <span className="font-medium">Security & Ownership</span>
+              </div>
+              <p className="text-sm text-muted-foreground">
+                {report.securityVerification 
+                  ? `Activation Lock: ${report.securityVerification.activationLockStatus} | Find My: ${report.securityVerification.findMyStatus}`
+                  : 'Security status unknown'
+                }
+              </p>
+            </div>
+
+            {/* Physical Condition */}
+            <div className="p-3 rounded-lg bg-muted/50">
+              <div className="flex items-center gap-2 mb-2">
+                <Camera className="h-4 w-4" />
+                <span className="font-medium">Physical Condition</span>
+                {!report.physicalConditionAnalysis && (
+                  <span className="text-xs bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200 px-2 py-0.5 rounded">
+                    Not Verified
+                  </span>
+                )}
+              </div>
+              <p className="text-sm text-muted-foreground">
+                {report.physicalConditionAnalysis 
+                  ? `Condition: ${report.physicalConditionAnalysis.overall_condition}`
+                  : 'Upload photos for physical condition analysis'
+                }
+              </p>
+            </div>
+
+            {/* Marketplace */}
+            <div className="p-3 rounded-lg bg-muted/50">
+              <div className="flex items-center gap-2 mb-2">
+                <ShoppingCart className="h-4 w-4" />
+                <span className="font-medium">Marketplace Comparison</span>
+                {!report.marketplaceListing && (
+                  <span className="text-xs bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-200 px-2 py-0.5 rounded">
+                    Not Entered
+                  </span>
+                )}
+              </div>
+              <p className="text-sm text-muted-foreground">
+                {report.marketplaceListing 
+                  ? `Asking: ${report.marketplaceListing.askingPrice} ${report.marketplaceListing.currency}`
+                  : 'Enter listing details for price comparison'
+                }
+              </p>
+            </div>
+
+            {/* AI Analysis Status */}
+            <div className="p-3 rounded-lg bg-muted/50">
+              <div className="flex items-center gap-2 mb-2">
+                <Brain className="h-4 w-4" />
+                <span className="font-medium">AI Analysis</span>
+                {!report.aiAnalysis && (
+                  <span className="text-xs bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200 px-2 py-0.5 rounded">
+                    Available
+                  </span>
+                )}
+              </div>
+              <p className="text-sm text-muted-foreground">
+                {report.aiAnalysis 
+                  ? `${report.aiAnalysis.findings.length} findings, ${report.aiAnalysis.risk_factors.length} risk factors`
+                  : 'Click "Generate AI Analysis" above to add AI insights'
+                }
+              </p>
+            </div>
+
+            {/* Purchase Decision */}
+            <div className={cn(
+              'p-4 rounded-lg border-2',
+              getRecommendationColor(report.purchaseDecision.recommendation)
+            )}>
+              <p className="font-semibold">
+                {getRecommendationLabel(report.purchaseDecision.recommendation)}
+              </p>
+              <p className="text-sm mt-1 opacity-90">{report.purchaseDecision.reasoning}</p>
+              <div className="mt-2 text-xs opacity-75">
+                Score: {report.purchaseDecision.deviceConditionScore}/100 | 
+                Confidence: {report.purchaseDecision.confidenceLevel}
+              </div>
+            </div>
+
+            {/* Unverified Checks */}
+            {report.unverifiedChecks.length > 0 && (
+              <div className="p-3 rounded-lg bg-yellow-50 dark:bg-yellow-950 border border-yellow-200 dark:border-yellow-800">
+                <p className="text-sm font-medium text-yellow-800 dark:text-yellow-200 mb-2">
+                  <HelpCircle className="h-4 w-4 inline mr-1" />
+                  Unverified Checks ({report.unverifiedChecks.length})
+                </p>
+                <ul className="text-xs text-yellow-700 dark:text-yellow-300 space-y-1">
+                  {report.unverifiedChecks.slice(0, 5).map((check, i) => (
+                    <li key={i}>• {check}</li>
+                  ))}
+                  {report.unverifiedChecks.length > 5 && (
+                    <li>+{report.unverifiedChecks.length - 5} more</li>
+                  )}
+                </ul>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       {/* Analysis Results */}
       {analysisResult && (

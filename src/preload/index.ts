@@ -78,6 +78,13 @@ const electronAPI: ElectronAPI = {
   evaluatePurchaseDecision: (inspectionData: unknown) =>
     ipcRenderer.invoke(IPC_CHANNELS.DECISION_EVALUATE, inspectionData),
 
+  // Report Generation (Phase 2 - FEAT-005)
+  generateReport: (input: unknown) =>
+    ipcRenderer.invoke(IPC_CHANNELS.REPORT_GENERATE, input),
+  
+  exportReport: (report: unknown) =>
+    ipcRenderer.invoke(IPC_CHANNELS.REPORT_EXPORT, report),
+
   // App
   getPlatform: () =>
     ipcRenderer.invoke(IPC_CHANNELS.APP_GET_PLATFORM),

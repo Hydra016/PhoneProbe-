@@ -1,4 +1,5 @@
 import type { Device, DiagnosticResult } from './types'
+import type { InspectionReport, ReportGenerationInput } from './types/report'
 
 // Channel names
 export const IPC_CHANNELS = {
@@ -133,6 +134,7 @@ export interface LLMSettingsResponse {
 export type { SecurityVerification } from './types/security'
 export type { MarketplaceListing, ListingAnalysisResult, PriceAnalysis } from './types/marketplace'
 export type { PurchaseDecision, InspectionData } from './types/decision'
+export type { InspectionReport, ReportGenerationInput } from './types/report'
 
 export interface ElectronAPI {
   // Diagnostics
@@ -172,6 +174,10 @@ export interface ElectronAPI {
 
   // Decision Engine (Phase 2 - FEAT-004)
   evaluatePurchaseDecision: (inspectionData: import('./types/decision').InspectionData) => Promise<import('./types/decision').PurchaseDecision>
+
+  // Report Generation (Phase 2 - FEAT-005)
+  generateReport: (input: import('./types/report').ReportGenerationInput) => Promise<import('./types/report').InspectionReport>
+  exportReport: (report: import('./types/report').InspectionReport) => Promise<string>
 
   // App
   getPlatform: () => Promise<string>

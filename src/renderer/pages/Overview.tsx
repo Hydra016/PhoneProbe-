@@ -1,4 +1,5 @@
-import { Smartphone, ArrowRight } from 'lucide-react'
+import { useState, useEffect, useCallback } from 'react'
+import { Smartphone, ArrowRight, Brain, FileText } from 'lucide-react'
 import type { Page } from '../App'
 import { useDevice } from '../contexts/DeviceContext'
 import { useDemo } from '../contexts/DemoContext'
@@ -7,6 +8,11 @@ import { Button } from '../components/ui/button'
 import { DeviceSummaryCard } from '../components/device/DeviceSummaryCard'
 import { DiagnosticSummary } from '../components/diagnostics/DiagnosticSummary'
 import { TrustPrompt } from '../components/device/TrustPrompt'
+import { ReportSummary } from '../components/report/ReportSummary'
+import { ReportDownloadButton } from '../components/report/ReportDownloadButton'
+import { getElectronAPI } from '../lib/electron-api'
+import type { PurchaseDecision } from '../../shared/types/decision'
+import type { InspectionReport, ReportGenerationInput } from '../../shared/types/report'
 
 interface OverviewProps {
   onNavigate: (page: Page) => void
@@ -15,6 +21,49 @@ interface OverviewProps {
 export function Overview({ onNavigate }: OverviewProps) {
   const { device, diagnostics, isLoading } = useDevice()
   const { isDemo } = useDemo()
+  const [purchaseDecision, setPurchaseDecision] = useState<PurchaseDecision | null>(null)
+  const [report, setReport] = useState<InspectionReport | null>(null)
+  const [isGenerating, setIsGenerating] = useState(false)
+
+  // Generate report when device and diagnostics are available
+  const generateReport = useCallback(async () => {
+    if (!device || diagnostics.length === 0) return
+
+    setIsGenerating(true)
+    try {
+      const api = getElectronAPI()
+      if (!api) return
+
+      const input: ReportGenerationInput = {
+        device,
+        diagnostics,
+        isDemo
+      }
+
+      const generatedReport = await api.generateReport(input)
+      setReport(generatedReport)
+      setPurchaseDecision(generatedReport.purchaseDecision)
+    } catch (err) {
+      console.error('[Overview] Failed to generate report:', err)
+    } finally {
+      setIsGenerating(false)
+    }
+  }, [device, diagnostics, isDemo])
+
+  // Auto-generate report when device connects
+  useEffect(() => {
+    if (device && diagnostics.length > 0 && !report) {
+      generateReport()
+    }
+  }, [device, diagnostics, report, generateReport])
+
+  // Reset report when device disconnects
+  useEffect(() => {
+    if (!device) {
+      setReport(null)
+      setPurchaseDecision(null)
+    }
+  }, [device])
 
   if (isLoading) {
     return (
@@ -78,11 +127,31 @@ export function Overview({ onNavigate }: OverviewProps) {
             Device inspection summary
           </p>
         </div>
-        <Button onClick={() => onNavigate('device-info')}>
-          View Details
-          <ArrowRight className="ml-2 h-4 w-4" />
-        </Button>
+        <div className="flex items-center gap-2">
+          {report && (
+            <ReportDownloadButton 
+              report={report} 
+              deviceName={device.marketingName}
+              variant="outline"
+            />
+          )}
+          <Button onClick={() => onNavigate('device-info')}>
+            View Details
+            <ArrowRight className="ml-2 h-4 w-4" />
+          </Button>
+        </div>
       </div>
+
+      {/* Report Summary */}
+      {diagnostics.length > 0 && (
+        <ReportSummary
+          device={device}
+          diagnostics={diagnostics}
+          purchaseDecision={purchaseDecision}
+          batteryHealth={null} // Battery health requires screenshot in most cases
+          timestamp={report?.createdAt}
+        />
+      )}
 
       <DeviceSummaryCard device={device} diagnostics={diagnostics} />
 
@@ -91,6 +160,32 @@ export function Overview({ onNavigate }: OverviewProps) {
           <h2 className="text-lg font-medium mb-4">Diagnostic Summary</h2>
           <DiagnosticSummary diagnostics={diagnostics} />
         </div>
+      )}
+
+      {/* Generate Full Report CTA */}
+      {diagnostics.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-lg flex items-center gap-2">
+              <Brain className="h-5 w-5" />
+              Want a More Detailed Analysis?
+            </CardTitle>
+            <CardDescription>
+              Generate a comprehensive AI-powered inspection report with findings, 
+              risk factors, and purchase recommendations.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex gap-3">
+            <Button onClick={() => onNavigate('ai-analysis')}>
+              <Brain className="mr-2 h-4 w-4" />
+              Generate AI Analysis
+            </Button>
+            <Button variant="outline" onClick={() => onNavigate('battery')}>
+              <FileText className="mr-2 h-4 w-4" />
+              Add Battery Data
+            </Button>
+          </CardContent>
+        </Card>
       )}
     </div>
   )

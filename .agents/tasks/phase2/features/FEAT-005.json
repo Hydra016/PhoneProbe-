@@ -2,7 +2,7 @@
   "id": "FEAT-005",
   "type": "feat",
   "description": "UI Navigation Updates and Report Generation: Expand sidebar navigation with new sections (Battery, Parts & Repairs, Security & Ownership, Physical Condition, Marketplace, AI Analysis), integrate all pages into the app routing, implement inspection report generation in JSON format with all diagnostic results, AI analysis, and purchase recommendation.",
-  "status": "pending",
+  "status": "completed",
   "steps": [
     "1. Update src/renderer/App.tsx Page type to include all new pages: 'overview' | 'device-info' | 'battery' | 'parts-repairs' | 'security' | 'physical-condition' | 'marketplace' | 'ai-analysis' | 'settings'. Add imports for all new page components. Update renderPage() switch statement to render each page.",
     "2. Update src/renderer/components/layout/Sidebar.tsx navItems array to add new navigation items with appropriate icons from lucide-react: Battery (Battery icon), Parts & Repairs (Wrench icon), Security & Ownership (Shield icon), Physical Condition (Camera icon), Marketplace (ShoppingCart icon), AI Analysis (Sparkles icon). Group them logically: Device section (Overview, Device Info, Battery, Parts & Repairs), Verification section (Security & Ownership, Physical Condition), Analysis section (Marketplace, AI Analysis), then Settings.",

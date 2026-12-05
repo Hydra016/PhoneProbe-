@@ -536,6 +536,38 @@ export function registerIpcHandlers(): void {
     return engine.evaluate(validatedData)
   })
 
+  // ========================================================================
+  // Phase 2: Report Generation Handlers (FEAT-005)
+  // ========================================================================
+
+  // Generate report
+  ipcMain.handle(IPC_CHANNELS.REPORT_GENERATE, async (_event, input: unknown) => {
+    const { ReportGenerator } = await import('./report/report-generator')
+    
+    // Basic validation - in production would use a proper schema
+    if (!input || typeof input !== 'object') {
+      console.warn('Invalid input received in generateReport')
+      throw new Error('Invalid report generation input')
+    }
+
+    const generator = new ReportGenerator()
+    return generator.generateReport(input as Parameters<typeof generator.generateReport>[0])
+  })
+
+  // Export report to JSON
+  ipcMain.handle(IPC_CHANNELS.REPORT_EXPORT, async (_event, report: unknown) => {
+    const { ReportGenerator } = await import('./report/report-generator')
+    
+    // Basic validation
+    if (!report || typeof report !== 'object') {
+      console.warn('Invalid report received in exportReport')
+      throw new Error('Invalid report for export')
+    }
+
+    const generator = new ReportGenerator()
+    return generator.exportToJson(report as Parameters<typeof generator.exportToJson>[0])
+  })
+
   // Set up device monitor events
   const monitor = getDeviceMonitor()
   
