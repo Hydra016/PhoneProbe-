@@ -1,4 +1,4 @@
-import { Home, Smartphone, Battery, Wrench, Settings, Camera, Sparkles, Shield, ShoppingCart } from 'lucide-react'
+import { Home, Smartphone, Battery, Wrench, Settings, Camera, Sparkles, Shield, ShoppingCart, DollarSign } from 'lucide-react'
 import type { Page } from '../../App'
 import { cn } from '../../lib/utils'
 
@@ -29,6 +29,7 @@ const navGroups = [
     label: 'Analysis',
     items: [
       { id: 'marketplace' as const, label: 'Marketplace', icon: ShoppingCart },
+      { id: 'valuation' as const, label: 'Valuation', icon: DollarSign },
       { id: 'ai-analysis' as const, label: 'AI Analysis', icon: Sparkles }
     ]
   }
@@ -100,7 +101,7 @@ export function Sidebar({ currentPage, onNavigate }: SidebarProps) {
       </nav>
 
       <div className="p-4 border-t border-border">
-        <p className="text-xs text-muted-foreground">v0.2.0 — Phase 2</p>
+        <p className="text-xs text-muted-foreground">v1.0.0 — Release</p>
       </div>
     </aside>
   )

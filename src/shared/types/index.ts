@@ -9,6 +9,7 @@ export * from './marketplace'
 export * from './decision'
 export * from './full-inspection'
 export * from './pricing'
+export * from './valuation'
 
 // Also export Zod schemas for validation
 export * from '../schemas'

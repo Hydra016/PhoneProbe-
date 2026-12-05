@@ -84,6 +84,16 @@ const electronAPI: ElectronAPI = {
   
   exportReport: (report: unknown) =>
     ipcRenderer.invoke(IPC_CHANNELS.REPORT_EXPORT, report),
+  
+  exportReportPDF: (report: unknown, valuation?: unknown) =>
+    ipcRenderer.invoke(IPC_CHANNELS.REPORT_EXPORT_PDF, report, valuation),
+
+  // Valuation (Phase 4)
+  calculateValuation: (input: unknown) =>
+    ipcRenderer.invoke(IPC_CHANNELS.VALUATION_CALCULATE, input),
+  
+  compareAskingPrice: (askingPrice: number, valuation: unknown) =>
+    ipcRenderer.invoke(IPC_CHANNELS.VALUATION_COMPARE, askingPrice, valuation),
 
   // Agent Chat
   agentSendMessage: (message: string) =>

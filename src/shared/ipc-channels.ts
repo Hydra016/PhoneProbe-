@@ -39,6 +39,11 @@ export const IPC_CHANNELS = {
   // Report Generation (Phase 2)
   REPORT_GENERATE: 'report:generate',
   REPORT_EXPORT: 'report:export',
+  REPORT_EXPORT_PDF: 'report:export-pdf',
+
+  // Valuation (Phase 4)
+  VALUATION_CALCULATE: 'valuation:calculate',
+  VALUATION_COMPARE: 'valuation:compare',
 
   // Agent Chat
   AGENT_SEND_MESSAGE: 'agent:send-message',
@@ -145,6 +150,7 @@ export type { SecurityVerification } from './types/security'
 export type { MarketplaceListing, ListingAnalysisResult, PriceAnalysis } from './types/marketplace'
 export type { PurchaseDecision, InspectionData } from './types/decision'
 export type { InspectionReport, ReportGenerationInput } from './types/report'
+export type { MarketValuation, ValuationInput, ValuationComparison } from './types/valuation'
 
 // Agent Chat Types
 export interface AgentChatMessage {
@@ -218,6 +224,11 @@ export interface ElectronAPI {
   // Report Generation (Phase 2 - FEAT-005)
   generateReport: (input: import('./types/report').ReportGenerationInput) => Promise<import('./types/report').InspectionReport>
   exportReport: (report: import('./types/report').InspectionReport) => Promise<string>
+  exportReportPDF: (report: import('./types/report').InspectionReport, valuation?: import('./types/valuation').MarketValuation | null) => Promise<Uint8Array>
+
+  // Valuation (Phase 4)
+  calculateValuation: (input: import('./types/valuation').ValuationInput) => Promise<import('./types/valuation').MarketValuation>
+  compareAskingPrice: (askingPrice: number, valuation: import('./types/valuation').MarketValuation) => Promise<import('./types/valuation').ValuationComparison>
 
   // Agent Chat
   agentSendMessage: (message: string) => Promise<AgentSendMessageResult>

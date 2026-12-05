@@ -1,154 +1,261 @@
 # PhoneCheck AI
 
-An AI-powered desktop application for inspecting used smartphones before purchase. PhoneCheck AI connects to devices via USB to automatically collect diagnostic information, identify potential defects, and detect purchase risks.
+An AI-powered desktop application for inspecting used smartphones before purchase. PhoneCheck AI connects to devices via USB to automatically collect diagnostic information, identify potential defects, detect purchase risks, and calculate fair market value.
 
-## Phase 1 — Foundation
+![PhoneCheck AI](https://img.shields.io/badge/version-1.0.0-blue.svg)
+![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey.svg)
+![License](https://img.shields.io/badge/license-MIT-green.svg)
 
-This is Phase 1 of the PhoneCheck AI project, establishing the core architecture and delivering a working end-to-end iPhone inspection flow with demo mode.
+## Features
 
-### Features
+### Device Detection & Diagnostics
+- **iOS Support** — Automatic detection via libimobiledevice
+- **Android Support** — Automatic detection via ADB
+- **Trust Flow** — Guided "Trust This Computer" authorization
+- **Comprehensive Diagnostics** — Model, serial, IMEI, OS version, storage, battery level
 
-- **iOS Device Detection** — Automatically detect connected iPhones using libimobiledevice
-- **Device Trust Flow** — Guide users through "Trust This Computer" authorization
-- **Basic Diagnostics** — Retrieve device model, serial number, IMEI, iOS version, storage, and battery level
-- **Demo Mode** — Test the app with simulated iPhone 17 data
-- **Dark/Light Themes** — Apple-inspired premium UI with theme support
-- **Secure Architecture** — Context-isolated Electron with read-only diagnostics
+### Battery & Parts Analysis
+- **Battery Health** — Maximum capacity and cycle count (via screenshot)
+- **Parts History** — Genuine vs replaced parts detection
+- **Repair Detection** — Previous service history identification
 
-### Screenshots
+### Security Verification
+- **Activation Lock** — Check if device is locked to another account
+- **Find My iPhone** — Verify Find My is disabled for safe purchase
+- **MDM Enrollment** — Detect corporate device management
+- **Carrier Lock** — Check if device is network locked
+- **IMEI Blacklist** — Verify device isn't stolen/blacklisted
 
-The app includes:
-- Overview dashboard with device summary
-- Device Information panel with detailed diagnostics
-- Settings panel with dependency status and demo mode toggle
+### AI-Powered Analysis
+- **OpenAI Integration** — GPT-4 powered inspection analysis
+- **Screenshot Analysis** — Extract battery health from Settings screenshots
+- **Photo Analysis** — Assess physical condition from photos
+- **Conversational Assistant** — Chat with AI about connected device
 
-## Prerequisites
+### Market Valuation
+- **Fair Market Value** — Calculate based on condition and local market
+- **Price Comparison** — Compare asking price vs estimated value
+- **Repair Cost Estimates** — Factor in needed repairs
+- **Negotiation Tips** — Suggested offer and maximum price
+- **Local Market Data** — Latvia/EU focused (SS.com, KurPirkt.lv, Salidzini.lv)
 
-- **Node.js** 18 or later
-- **macOS** (primary platform for libimobiledevice support)
-- **libimobiledevice** (for iOS device communication)
+### Purchase Decision Engine
+- **Buy/Don't Buy Recommendation** — Clear verdict with reasoning
+- **Risk Assessment** — Ownership, hardware, and condition risks
+- **Issue Detection** — Critical issues and warnings highlighted
+- **Confidence Level** — How certain is the recommendation
+
+### Professional Reports
+- **PDF Reports** — Downloadable inspection reports with branding
+- **JSON Export** — Raw data for integration
+- **Masked Sensitive Data** — Serial/IMEI partially hidden for privacy
+- **Evidence Tracking** — Source of each data point (USB, screenshot, AI)
 
 ## Installation
 
-### 1. Clone and install dependencies
+### Download Pre-built App
+
+Download the latest release for your platform:
+
+- **macOS**: `PhoneCheck-AI-1.0.0.dmg`
+- **Windows**: `PhoneCheck-AI-Setup-1.0.0.exe`
+- **Linux**: `PhoneCheck-AI-1.0.0.AppImage` or `.deb`
+
+### Build from Source
+
+#### Prerequisites
+
+- Node.js 18 or later
+- macOS, Windows, or Linux
+- For iOS: libimobiledevice
+- For Android: ADB (Android Debug Bridge)
+
+#### Clone and Install
 
 ```bash
-git clone https://github.com/your-repo/phonecheck-ai.git
+git clone https://github.com/phonecheck-ai/phonecheck-ai.git
 cd phonecheck-ai
 npm install
 ```
 
-### 2. Install libimobiledevice (macOS)
-
-PhoneCheck AI uses libimobiledevice to communicate with iOS devices. Install it via Homebrew:
+#### Install libimobiledevice (macOS)
 
 ```bash
-# Install Homebrew if not already installed
-/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-
-# Install libimobiledevice
 brew install libimobiledevice
 ```
 
-This installs the following tools:
-- `idevice_id` — List connected iOS devices
-- `ideviceinfo` — Get device information
-- `idevicepair` — Manage device trust relationships
+#### Install ADB (for Android support)
 
-### 3. Run the app
+```bash
+# macOS
+brew install android-platform-tools
+
+# Ubuntu/Debian
+sudo apt install adb
+
+# Windows
+# Download from https://developer.android.com/studio/releases/platform-tools
+```
+
+#### Run Development
 
 ```bash
 npm run dev
+```
+
+#### Build for Distribution
+
+```bash
+# Package for current platform
+npm run package
+
+# Package for specific platform
+npm run package:mac
+npm run package:win
+npm run package:linux
 ```
 
 ## Usage
 
 ### Demo Mode
 
-To try PhoneCheck AI without a physical device:
+Try PhoneCheck AI without a physical device:
 
-1. Open Settings (gear icon in sidebar)
+1. Open Settings (gear icon)
 2. Enable "Demo Mode"
-3. The app will display a simulated iPhone 17 with example diagnostics
+3. Explore all features with simulated iPhone 17 data
 
-Demo mode data is clearly labeled as "Demo Simulated" and never presents simulated information as real.
+### Inspecting a Device
 
-### Inspecting a Real Device
+1. **Connect** — Plug in iPhone via USB or enable USB debugging on Android
+2. **Trust** — Tap "Trust" on the device when prompted
+3. **Inspect** — PhoneCheck AI automatically retrieves diagnostics
+4. **Analyze** — Use AI Analysis for detailed findings
+5. **Value** — Calculate market value in Valuation tab
+6. **Report** — Download PDF report for your records
 
-1. Connect an iPhone via USB
-2. If prompted on the iPhone, tap "Trust" and enter your passcode
-3. PhoneCheck AI will automatically detect the device and retrieve diagnostics
+### AI Assistant
 
-## Development
+Click the floating chat bubble to ask questions about the connected device:
 
-### Commands
+- "What's the battery health?"
+- "Is this phone safe to buy?"
+- "What's wrong with this device?"
+- "Should I negotiate the price?"
 
-| Command | Description |
-|---------|-------------|
-| `npm run dev` | Start development mode |
-| `npm run build` | Build for production |
-| `npm run preview` | Preview production build |
-| `npm run typecheck` | Run TypeScript type checking |
-| `npm run test` | Run tests |
+### Setting Up AI
 
-### Project Structure
+1. Go to Settings → AI Settings
+2. Enter your OpenAI API key
+3. Select GPT-4 model (recommended)
+4. AI analysis and chat become available
+
+## Configuration
+
+### Environment Variables
+
+Create a `.env` file in the project root:
+
+```env
+# OpenAI API Key (for AI features)
+OPENAI_API_KEY=sk-your-key-here
+
+# Optional: Custom OpenAI endpoint
+OPENAI_BASE_URL=https://api.openai.com/v1
+
+# Optional: Ollama local LLM
+OLLAMA_ENDPOINT=http://localhost:11434
+```
+
+### Code Signing (for Distribution)
+
+#### macOS
+
+Requires Apple Developer certificate:
+
+```bash
+export CSC_LINK=/path/to/certificate.p12
+export CSC_KEY_PASSWORD=your-password
+npm run package:mac
+```
+
+#### Windows
+
+Requires EV code signing certificate:
+
+```bash
+set CSC_LINK=C:\path\to\certificate.pfx
+set CSC_KEY_PASSWORD=your-password
+npm run package:win
+```
+
+## Project Structure
 
 ```
-src/
-├── main/           # Electron main process
-│   ├── diagnostics/    # Diagnostic providers and tools
-│   ├── database/       # SQLite database
-│   └── ipc-handlers.ts # IPC handler registration
-├── preload/        # Preload script (IPC bridge)
-├── renderer/       # React frontend
-│   ├── components/     # UI components
-│   ├── contexts/       # React contexts
-│   ├── hooks/          # Custom hooks
-│   ├── pages/          # Page components
-│   └── lib/            # Utilities
-└── shared/         # Shared types and constants
+phonecheck-ai/
+├── src/
+│   ├── main/           # Electron main process
+│   │   ├── ai/         # AI analysis engine
+│   │   ├── decision/   # Purchase decision rules
+│   │   ├── diagnostics/# Device diagnostic providers
+│   │   ├── marketplace/# Listing analysis
+│   │   ├── pricing/    # Price estimation
+│   │   ├── report/     # Report generation (JSON, PDF)
+│   │   └── valuation/  # Market valuation engine
+│   ├── preload/        # Secure IPC bridge
+│   ├── renderer/       # React frontend
+│   │   ├── components/ # UI components
+│   │   ├── contexts/   # React contexts
+│   │   ├── hooks/      # Custom hooks
+│   │   └── pages/      # Page components
+│   └── shared/         # Shared types and constants
+├── build/              # Build resources (icons, entitlements)
+├── test/               # Test files
+└── dist/               # Built distributables
 ```
 
-### Technology Stack
+## Technology Stack
 
-- **Electron** — Cross-platform desktop app
+- **Electron** — Cross-platform desktop framework
 - **React + TypeScript** — Frontend
-- **Tailwind CSS + shadcn/ui** — Styling
+- **Tailwind CSS** — Styling
 - **libimobiledevice** — iOS device communication
-- **SQLite (better-sqlite3)** — Local inspection history
-- **Vitest** — Testing
+- **ADB** — Android device communication
+- **OpenAI GPT-4** — AI analysis
+- **pdfmake** — PDF report generation
+- **SQLite** — Local data storage
+- **electron-builder** — App packaging
 
 ## Security
 
-PhoneCheck AI is designed with security in mind:
+PhoneCheck AI is designed with security as a priority:
 
-- **Context Isolation** — Renderer process cannot access Node.js directly
-- **Allowlisted IPC** — Only specific functions are exposed to the frontend
-- **Read-Only Diagnostics** — The app only reads device information; it never modifies the device
-- **No Shell Injection** — Commands are executed via `execFile` with explicit arguments
-- **No Personal Data** — The app does not access photos, messages, or other personal data
+- **Context Isolation** — Renderer cannot access Node.js
+- **Allowlisted IPC** — Only specific functions exposed
+- **Read-Only Diagnostics** — Never modifies connected devices
+- **No Personal Data Access** — Does not read photos, messages, etc.
+- **Secure API Keys** — Stored in secure storage, never exposed to renderer
+- **Input Validation** — All inputs sanitized with Zod schemas
 
 ## Known Limitations
 
-### Phase 1
+- Battery health requires screenshot analysis on most devices
+- Some iOS versions have limited diagnostic access
+- Market price data quality varies by region
+- PDF fonts load on first generation
+- Windows USB permissions may require driver installation
 
-- **iOS only** — Android support planned for future phases
-- **macOS primary** — Windows/Linux support is limited
-- **Basic diagnostics** — Advanced battery health, repair history, and security checks coming in future phases
-- **No AI analysis** — AI-powered insights planned for Phase 2
+## Contributing
 
-### libimobiledevice
-
-- Some iOS versions may have limited diagnostic access
-- Battery health percentage is not always available via USB
-- Certain information requires the device to be unlocked
-
-## Roadmap
-
-- **Phase 2** — AI-powered analysis, advanced battery diagnostics, photo-based inspection
-- **Phase 3** — Android support via ADB
-- **Phase 4** — Security and ownership verification
+Contributions are welcome! Please read our contributing guidelines before submitting PRs.
 
 ## License
 
-MIT
+MIT License — see [LICENSE](LICENSE) for details.
+
+## Acknowledgments
+
+- [libimobiledevice](https://libimobiledevice.org/) — iOS communication
+- [OpenAI](https://openai.com/) — AI capabilities
+- [electron-builder](https://www.electron.build/) — App packaging
+- [pdfmake](http://pdfmake.org/) — PDF generation

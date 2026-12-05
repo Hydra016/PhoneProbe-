@@ -608,6 +608,53 @@ export function registerIpcHandlers(): void {
     return generator.exportToJson(report as Parameters<typeof generator.exportToJson>[0])
   })
 
+  // Export report to PDF
+  ipcMain.handle(IPC_CHANNELS.REPORT_EXPORT_PDF, async (_event, report: unknown, valuation: unknown) => {
+    const { generatePDFBuffer } = await import('./report/pdf-generator')
+    
+    if (!report || typeof report !== 'object') {
+      console.warn('Invalid report received in exportReportPDF')
+      throw new Error('Invalid report for PDF export')
+    }
+
+    const buffer = await generatePDFBuffer(
+      report as Parameters<typeof generatePDFBuffer>[0],
+      { 
+        includeValuation: !!valuation,
+        valuation: valuation as Parameters<typeof generatePDFBuffer>[1]['valuation']
+      }
+    )
+    return new Uint8Array(buffer)
+  })
+
+  // ========================================================================
+  // Phase 4: Valuation Handlers
+  // ========================================================================
+
+  // Calculate valuation
+  ipcMain.handle(IPC_CHANNELS.VALUATION_CALCULATE, async (_event, input: unknown) => {
+    const { calculateValuation } = await import('./valuation/valuation-engine')
+    
+    if (!input || typeof input !== 'object') {
+      console.warn('Invalid input received in calculateValuation')
+      throw new Error('Invalid valuation input')
+    }
+
+    return calculateValuation(input as Parameters<typeof calculateValuation>[0])
+  })
+
+  // Compare asking price
+  ipcMain.handle(IPC_CHANNELS.VALUATION_COMPARE, async (_event, askingPrice: unknown, valuation: unknown) => {
+    const { compareAskingPrice } = await import('./valuation/valuation-engine')
+    
+    if (typeof askingPrice !== 'number' || !valuation || typeof valuation !== 'object') {
+      console.warn('Invalid data received in compareAskingPrice')
+      throw new Error('Invalid comparison data')
+    }
+
+    return compareAskingPrice(askingPrice, valuation as Parameters<typeof compareAskingPrice>[1])
+  })
+
   // Agent Chat handlers
   const AGENT_SESSION_ID = 'main-agent-session'
 
