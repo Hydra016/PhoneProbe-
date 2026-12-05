@@ -4,6 +4,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../co
 import { ScreenshotUploader } from '../components/upload/ScreenshotUploader'
 import { Battery as BatteryIcon, AlertCircle, CheckCircle2, Info } from 'lucide-react'
 import type { DiagnosticResult } from '../../shared/types'
+import type { BatteryScreenshotAnalysisZ } from '../../shared/schemas'
 import { cn } from '../lib/utils'
 import { getElectronAPI } from '../lib/electron-api'
 
@@ -58,12 +59,14 @@ export function Battery() {
   const [uploadSuccess, setUploadSuccess] = useState(false)
   const [uploadError, setUploadError] = useState<string | null>(null)
   const [analysisMessage, setAnalysisMessage] = useState<string | null>(null)
+  const [batteryAnalysis, setBatteryAnalysis] = useState<BatteryScreenshotAnalysisZ | null>(null)
 
   const handleScreenshotUpload = useCallback(async (imageBase64: string) => {
     setIsUploading(true)
     setUploadError(null)
     setUploadSuccess(false)
     setAnalysisMessage(null)
+    setBatteryAnalysis(null)
 
     try {
       const api = getElectronAPI()
@@ -76,6 +79,10 @@ export function Battery() {
       if (result.success) {
         setUploadSuccess(true)
         setAnalysisMessage(result.message)
+        // Check if we have actual analysis data
+        if ('data' in result && result.data) {
+          setBatteryAnalysis(result.data as BatteryScreenshotAnalysisZ)
+        }
       } else {
         setUploadError(result.message)
       }
@@ -249,6 +256,90 @@ export function Battery() {
                 {analysisMessage}
               </p>
             </div>
+          )}
+
+          {/* AI Analysis Results */}
+          {batteryAnalysis && (
+            <Card className="border-purple-200 dark:border-purple-800">
+              <CardHeader className="pb-3">
+                <CardTitle className="text-base flex items-center gap-2">
+                  AI Screenshot Analysis
+                  <span className={cn(
+                    'text-xs px-2 py-0.5 rounded-full',
+                    'bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200'
+                  )}>
+                    AI_SCREENSHOT_ANALYSIS
+                  </span>
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {/* Extracted Data */}
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-1">
+                    <span className="text-xs text-muted-foreground">Maximum Capacity</span>
+                    <p className="text-lg font-semibold">
+                      {batteryAnalysis.extracted_data.maximum_capacity_percent !== null 
+                        ? `${batteryAnalysis.extracted_data.maximum_capacity_percent}%`
+                        : 'Not detected'}
+                    </p>
+                  </div>
+                  <div className="space-y-1">
+                    <span className="text-xs text-muted-foreground">Cycle Count</span>
+                    <p className="text-lg font-semibold">
+                      {batteryAnalysis.extracted_data.cycle_count !== null 
+                        ? batteryAnalysis.extracted_data.cycle_count
+                        : 'Not detected'}
+                    </p>
+                  </div>
+                </div>
+
+                {batteryAnalysis.extracted_data.peak_performance_status && (
+                  <div className="space-y-1">
+                    <span className="text-xs text-muted-foreground">Peak Performance</span>
+                    <p className="text-sm">{batteryAnalysis.extracted_data.peak_performance_status}</p>
+                  </div>
+                )}
+
+                {batteryAnalysis.extracted_data.health_message && (
+                  <div className="bg-yellow-50 dark:bg-yellow-950 border border-yellow-200 dark:border-yellow-800 rounded-lg p-3">
+                    <p className="text-sm text-yellow-800 dark:text-yellow-200">
+                      <strong>Health Message:</strong> {batteryAnalysis.extracted_data.health_message}
+                    </p>
+                  </div>
+                )}
+
+                {/* Warnings */}
+                {batteryAnalysis.warnings.length > 0 && (
+                  <div className="space-y-2">
+                    <span className="text-xs text-muted-foreground">AI Warnings</span>
+                    <ul className="space-y-1">
+                      {batteryAnalysis.warnings.map((warning, index) => (
+                        <li key={index} className="text-sm flex items-start gap-2 text-yellow-600 dark:text-yellow-400">
+                          <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" />
+                          {warning}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {/* Confidence */}
+                <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <span>Confidence:</span>
+                  <span className={cn(
+                    'px-2 py-0.5 rounded',
+                    batteryAnalysis.confidence === 'HIGH' && 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200',
+                    batteryAnalysis.confidence === 'MEDIUM' && 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200',
+                    batteryAnalysis.confidence === 'LOW' && 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200'
+                  )}>
+                    {batteryAnalysis.confidence}
+                  </span>
+                  {batteryAnalysis.confidence_notes && (
+                    <span>— {batteryAnalysis.confidence_notes}</span>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
           )}
         </CardContent>
       </Card>

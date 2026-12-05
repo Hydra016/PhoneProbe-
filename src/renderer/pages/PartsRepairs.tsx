@@ -11,7 +11,7 @@ import {
   type PartsServiceHistory,
   type ComponentEntry
 } from '../../shared/types/parts-service'
-import type { ComponentStatusZ } from '../../shared/types'
+import type { ComponentStatusZ, PartsScreenshotAnalysisZ } from '../../shared/types'
 import { cn } from '../lib/utils'
 import { getElectronAPI } from '../lib/electron-api'
 
@@ -96,15 +96,17 @@ export function PartsRepairs() {
   const [uploadSuccess, setUploadSuccess] = useState(false)
   const [uploadError, setUploadError] = useState<string | null>(null)
   const [analysisMessage, setAnalysisMessage] = useState<string | null>(null)
+  const [partsAnalysis, setPartsAnalysis] = useState<PartsScreenshotAnalysisZ | null>(null)
   
-  // Parts service history state (would be populated from diagnostics or screenshot analysis)
-  const [partsHistory] = useState<PartsServiceHistory>(DEFAULT_PARTS_HISTORY)
+  // Parts service history state (populated from AI analysis)
+  const [partsHistory, setPartsHistory] = useState<PartsServiceHistory>(DEFAULT_PARTS_HISTORY)
 
   const handleScreenshotUpload = useCallback(async (imageBase64: string) => {
     setIsUploading(true)
     setUploadError(null)
     setUploadSuccess(false)
     setAnalysisMessage(null)
+    setPartsAnalysis(null)
 
     try {
       const api = getElectronAPI()
@@ -117,6 +119,37 @@ export function PartsRepairs() {
       if (result.success) {
         setUploadSuccess(true)
         setAnalysisMessage(result.message)
+        
+        // Check if we have actual analysis data
+        if ('data' in result && result.data) {
+          const analysis = result.data as PartsScreenshotAnalysisZ
+          setPartsAnalysis(analysis)
+          
+          // Map AI components to parts history
+          const newHistory: PartsServiceHistory = { ...DEFAULT_PARTS_HISTORY }
+          analysis.components.forEach(comp => {
+            const normalizedName = comp.name.toLowerCase()
+            let key: ComponentKey | null = null
+            
+            if (normalizedName.includes('battery')) key = 'battery'
+            else if (normalizedName.includes('display') || normalizedName.includes('screen')) key = 'display'
+            else if (normalizedName.includes('logic') || normalizedName.includes('board')) key = 'logicBoard'
+            else if (normalizedName.includes('front') && normalizedName.includes('camera')) key = 'frontCamera'
+            else if (normalizedName.includes('rear') && normalizedName.includes('camera')) key = 'rearCameras'
+            else if (normalizedName.includes('face id') || normalizedName.includes('faceid')) key = 'faceId'
+            else if (normalizedName.includes('charging') || normalizedName.includes('port')) key = 'chargingPort'
+            else if (normalizedName.includes('housing') || normalizedName.includes('enclosure')) key = 'housing'
+            
+            if (key) {
+              newHistory[key] = {
+                status: comp.status as ComponentStatusZ,
+                source: 'screenshot',
+                notes: comp.warning_text
+              }
+            }
+          })
+          setPartsHistory(newHistory)
+        }
       } else {
         setUploadError(result.message)
       }
@@ -289,6 +322,93 @@ export function PartsRepairs() {
                 {analysisMessage}
               </p>
             </div>
+          )}
+
+          {/* AI Analysis Results */}
+          {partsAnalysis && (
+            <Card className="border-purple-200 dark:border-purple-800">
+              <CardHeader className="pb-3">
+                <CardTitle className="text-base flex items-center gap-2">
+                  AI Screenshot Analysis
+                  <span className={cn(
+                    'text-xs px-2 py-0.5 rounded-full',
+                    'bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200'
+                  )}>
+                    AI_SCREENSHOT_ANALYSIS
+                  </span>
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {/* Overall Assessment */}
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
+                  <div className={cn(
+                    'p-2 rounded-lg text-center',
+                    partsAnalysis.overall_assessment.all_genuine 
+                      ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200'
+                      : 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200'
+                  )}>
+                    <div className="font-medium">All Genuine</div>
+                    <div>{partsAnalysis.overall_assessment.all_genuine ? 'Yes' : 'No'}</div>
+                  </div>
+                  <div className={cn(
+                    'p-2 rounded-lg text-center',
+                    !partsAnalysis.overall_assessment.has_unknown_parts
+                      ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200'
+                      : 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200'
+                  )}>
+                    <div className="font-medium">Unknown Parts</div>
+                    <div>{partsAnalysis.overall_assessment.has_unknown_parts ? 'Yes' : 'No'}</div>
+                  </div>
+                  <div className={cn(
+                    'p-2 rounded-lg text-center',
+                    'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200'
+                  )}>
+                    <div className="font-medium">Replaced Parts</div>
+                    <div>{partsAnalysis.overall_assessment.has_replaced_parts ? 'Yes' : 'No'}</div>
+                  </div>
+                  <div className={cn(
+                    'p-2 rounded-lg text-center',
+                    !partsAnalysis.overall_assessment.has_warnings
+                      ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200'
+                      : 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200'
+                  )}>
+                    <div className="font-medium">Warnings</div>
+                    <div>{partsAnalysis.overall_assessment.has_warnings ? 'Yes' : 'No'}</div>
+                  </div>
+                </div>
+
+                {/* Concerns */}
+                {partsAnalysis.concerns.length > 0 && (
+                  <div className="space-y-2">
+                    <span className="text-xs text-muted-foreground">AI Concerns</span>
+                    <ul className="space-y-1">
+                      {partsAnalysis.concerns.map((concern, index) => (
+                        <li key={index} className="text-sm flex items-start gap-2 text-yellow-600 dark:text-yellow-400">
+                          <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" />
+                          {concern}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {/* Confidence */}
+                <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <span>Confidence:</span>
+                  <span className={cn(
+                    'px-2 py-0.5 rounded',
+                    partsAnalysis.confidence === 'HIGH' && 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200',
+                    partsAnalysis.confidence === 'MEDIUM' && 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200',
+                    partsAnalysis.confidence === 'LOW' && 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200'
+                  )}>
+                    {partsAnalysis.confidence}
+                  </span>
+                  {partsAnalysis.confidence_notes && (
+                    <span>— {partsAnalysis.confidence_notes}</span>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
           )}
         </CardContent>
       </Card>

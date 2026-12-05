@@ -7,9 +7,11 @@ import { Overview } from './pages/Overview'
 import { DeviceInfo } from './pages/DeviceInfo'
 import { Battery } from './pages/Battery'
 import { PartsRepairs } from './pages/PartsRepairs'
+import { PhysicalCondition } from './pages/PhysicalCondition'
+import { AIAnalysis } from './pages/AIAnalysis'
 import { Settings } from './pages/Settings'
 
-export type Page = 'overview' | 'device-info' | 'battery' | 'parts-repairs' | 'settings'
+export type Page = 'overview' | 'device-info' | 'battery' | 'parts-repairs' | 'physical-condition' | 'ai-analysis' | 'settings'
 
 function App() {
   const [currentPage, setCurrentPage] = useState<Page>('overview')
@@ -29,6 +31,10 @@ function App() {
         return <Battery />
       case 'parts-repairs':
         return <PartsRepairs />
+      case 'physical-condition':
+        return <PhysicalCondition />
+      case 'ai-analysis':
+        return <AIAnalysis />
       case 'settings':
         return <Settings />
       default:

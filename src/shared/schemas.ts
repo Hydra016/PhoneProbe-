@@ -263,6 +263,161 @@ export const InspectionReportSchema = z.object({
 export const ApiKeyProviderSchema = z.enum(['openai', 'ollama'])
 
 // ============================================================================
+// Phase 2: AI Analysis Response Schemas (FEAT-003)
+// ============================================================================
+
+/** Battery screenshot AI analysis result */
+export const BatteryScreenshotAnalysisSchema = z.object({
+  extracted_data: z.object({
+    maximum_capacity_percent: z.number().nullable(),
+    cycle_count: z.number().nullable(),
+    peak_performance_status: z.string().nullable(),
+    health_message: z.string().nullable(),
+    optimized_charging_enabled: z.boolean().nullable()
+  }),
+  confidence: z.enum(['HIGH', 'MEDIUM', 'LOW']),
+  confidence_notes: z.string().optional(),
+  warnings: z.array(z.string()),
+  raw_text_observed: z.string().optional()
+})
+
+/** Parts screenshot component entry */
+export const PartsScreenshotComponentSchema = z.object({
+  name: z.string(),
+  status: z.enum([
+    'genuine',
+    'genuine_replacement',
+    'previously_used_genuine',
+    'unknown',
+    'repair_incomplete',
+    'potential_inconsistency',
+    'not_verified'
+  ]),
+  original_status_text: z.string(),
+  has_warning: z.boolean(),
+  warning_text: z.string().nullable()
+})
+
+/** Parts screenshot AI analysis result */
+export const PartsScreenshotAnalysisSchema = z.object({
+  components: z.array(PartsScreenshotComponentSchema),
+  device_info: z.object({
+    ios_version_visible: z.string().nullable(),
+    device_model_visible: z.string().nullable()
+  }),
+  overall_assessment: z.object({
+    all_genuine: z.boolean(),
+    has_replaced_parts: z.boolean(),
+    has_unknown_parts: z.boolean(),
+    has_warnings: z.boolean()
+  }),
+  confidence: z.enum(['HIGH', 'MEDIUM', 'LOW']),
+  confidence_notes: z.string().optional(),
+  concerns: z.array(z.string()),
+  raw_text_observed: z.string().optional()
+})
+
+/** Physical condition issue from photo analysis */
+export const PhysicalConditionIssueSchema = z.object({
+  category: z.enum(['SCREEN', 'BODY', 'WATER_DAMAGE', 'PORTS_BUTTONS', 'REPAIR_SIGNS']),
+  issue: z.string(),
+  severity: z.enum(['MINOR', 'MODERATE', 'SEVERE']),
+  location: z.string(),
+  repair_recommended: z.boolean(),
+  estimated_repair_cost: z.object({
+    apple: z.string(),
+    third_party: z.string()
+  }).optional()
+})
+
+/** Physical condition AI analysis result */
+export const PhysicalConditionAnalysisSchema = z.object({
+  identified_issues: z.array(PhysicalConditionIssueSchema),
+  overall_condition: z.enum(['EXCELLENT', 'GOOD', 'FAIR', 'POOR']),
+  condition_summary: z.string(),
+  photo_quality: z.object({
+    adequate_for_assessment: z.boolean(),
+    issues: z.array(z.string())
+  }),
+  signs_of_refurbishment: z.object({
+    detected: z.boolean(),
+    indicators: z.array(z.string())
+  }),
+  confidence: z.enum(['HIGH', 'MEDIUM', 'LOW']),
+  confidence_notes: z.string().optional(),
+  recommendations: z.array(z.string())
+})
+
+/** Full inspection AI finding */
+export const AIFindingSchema = z.object({
+  id: z.string(),
+  category: z.enum(['BATTERY', 'PARTS', 'STORAGE', 'IDENTITY', 'PHYSICAL', 'SECURITY']),
+  title: z.string(),
+  description: z.string(),
+  severity: z.enum(['INFO', 'WARNING', 'CRITICAL']),
+  evidence_source: z.string(),
+  is_verified_fact: z.boolean()
+})
+
+/** Risk factor from analysis */
+export const AIRiskFactorSchema = z.object({
+  risk: z.string(),
+  likelihood: z.enum(['LOW', 'MEDIUM', 'HIGH']),
+  impact: z.enum(['LOW', 'MEDIUM', 'HIGH']),
+  mitigation: z.string()
+})
+
+/** Follow-up question for seller */
+export const AIFollowUpQuestionSchema = z.object({
+  question: z.string(),
+  reason: z.string(),
+  expected_good_answer: z.string()
+})
+
+/** Repair cost estimate item */
+export const AIRepairCostItemSchema = z.object({
+  item: z.string(),
+  apple_cost: z.string(),
+  third_party_cost: z.string(),
+  recommended_provider: z.enum(['apple', 'third_party', 'either'])
+})
+
+/** Full AI inspection analysis result */
+export const AIInspectionAnalysisSchema = z.object({
+  findings: z.array(AIFindingSchema),
+  risk_factors: z.array(AIRiskFactorSchema),
+  data_consistency: z.object({
+    has_inconsistencies: z.boolean(),
+    inconsistencies: z.array(z.object({
+      description: z.string(),
+      possible_explanations: z.array(z.string())
+    }))
+  }),
+  follow_up_questions: z.array(AIFollowUpQuestionSchema),
+  estimated_repair_costs: z.object({
+    total_minimum: z.number().nullable(),
+    total_maximum: z.number().nullable(),
+    currency: z.string(),
+    breakdown: z.array(AIRepairCostItemSchema)
+  }),
+  overall_assessment: z.object({
+    condition_rating: z.enum(['EXCELLENT', 'GOOD', 'FAIR', 'POOR']),
+    purchase_recommendation: PurchaseRecommendationSchema,
+    confidence: ConfidenceSchema,
+    summary: z.string(),
+    key_positives: z.array(z.string()),
+    key_concerns: z.array(z.string())
+  })
+})
+
+/** AI analysis status response */
+export const AIStatusSchema = z.object({
+  configured: z.boolean(),
+  provider: LLMProviderSchema,
+  connectionStatus: z.enum(['connected', 'disconnected', 'error', 'unconfigured'])
+})
+
+// ============================================================================
 // Type Exports (inferred from schemas)
 // ============================================================================
 
@@ -295,6 +450,19 @@ export type PurchaseRecommendationZ = z.infer<typeof PurchaseRecommendationSchem
 export type ScoreBreakdownZ = z.infer<typeof ScoreBreakdownSchema>
 export type InspectionReportZ = z.infer<typeof InspectionReportSchema>
 export type ApiKeyProviderZ = z.infer<typeof ApiKeyProviderSchema>
+
+// Phase 2 AI analysis type exports (FEAT-003)
+export type BatteryScreenshotAnalysisZ = z.infer<typeof BatteryScreenshotAnalysisSchema>
+export type PartsScreenshotComponentZ = z.infer<typeof PartsScreenshotComponentSchema>
+export type PartsScreenshotAnalysisZ = z.infer<typeof PartsScreenshotAnalysisSchema>
+export type PhysicalConditionIssueZ = z.infer<typeof PhysicalConditionIssueSchema>
+export type PhysicalConditionAnalysisZ = z.infer<typeof PhysicalConditionAnalysisSchema>
+export type AIFindingZ = z.infer<typeof AIFindingSchema>
+export type AIRiskFactorZ = z.infer<typeof AIRiskFactorSchema>
+export type AIFollowUpQuestionZ = z.infer<typeof AIFollowUpQuestionSchema>
+export type AIRepairCostItemZ = z.infer<typeof AIRepairCostItemSchema>
+export type AIInspectionAnalysisZ = z.infer<typeof AIInspectionAnalysisSchema>
+export type AIStatusZ = z.infer<typeof AIStatusSchema>
 
 // ============================================================================
 // Validation Utilities

@@ -2,7 +2,7 @@
   "id": "FEAT-003",
   "type": "feat",
   "description": "LLM Integration and AI Analysis Engine: Integrate OpenAI-compatible API and optional Ollama for local inference. Create AI analysis engine that behaves like an experienced smartphone repair technician - analyzing inspection results, screenshots, and photos. Implement image analysis for Battery Health screenshots, Parts & Service History screenshots, and physical device photos.",
-  "status": "pending",
+  "status": "completed",
   "steps": [
     "1. Install OpenAI SDK: npm install openai. This provides typed client for OpenAI API and compatible endpoints.",
     "2. Create src/main/ai/llm-client.ts implementing LLMClient class with: constructor(provider: LLMProvider, apiKey?: string, ollamaEndpoint?: string), analyzeText(systemPrompt: string, userPrompt: string): Promise<string>, analyzeImage(systemPrompt: string, imageBase64: string, userPrompt: string): Promise<string>. For OpenAI use gpt-4o model. For Ollama make HTTP requests to the configured endpoint. Include retry logic with exponential backoff.",

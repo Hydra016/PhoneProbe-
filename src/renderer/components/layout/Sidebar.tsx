@@ -1,4 +1,4 @@
-import { Home, Smartphone, Battery, Wrench, Settings } from 'lucide-react'
+import { Home, Smartphone, Battery, Wrench, Settings, Camera, Brain } from 'lucide-react'
 import type { Page } from '../../App'
 import { cn } from '../../lib/utils'
 
@@ -12,6 +12,8 @@ const navItems = [
   { id: 'device-info' as const, label: 'Device Info', icon: Smartphone },
   { id: 'battery' as const, label: 'Battery', icon: Battery },
   { id: 'parts-repairs' as const, label: 'Parts & Repairs', icon: Wrench },
+  { id: 'physical-condition' as const, label: 'Physical', icon: Camera },
+  { id: 'ai-analysis' as const, label: 'AI Analysis', icon: Brain },
   { id: 'settings' as const, label: 'Settings', icon: Settings }
 ]
 
@@ -52,7 +54,7 @@ export function Sidebar({ currentPage, onNavigate }: SidebarProps) {
       </nav>
 
       <div className="p-4 border-t border-border">
-        <p className="text-xs text-muted-foreground">v0.1.0 — Phase 1</p>
+        <p className="text-xs text-muted-foreground">v0.2.0 — Phase 2</p>
       </div>
     </aside>
   )

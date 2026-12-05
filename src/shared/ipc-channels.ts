@@ -84,11 +84,32 @@ export interface ScreenshotUploadResult {
   error?: string
 }
 
-// Phase 2: Screenshot Analysis Response (placeholder - actual AI analysis in FEAT-003)
+// Phase 2: Screenshot Analysis Response
 export interface ScreenshotAnalysisResult {
   success: boolean
-  pending: boolean // AI analysis pending, will be implemented in FEAT-003
+  pending: boolean
   message: string
+}
+
+// Phase 2: AI Image Analysis Response (FEAT-003)
+export interface AIImageAnalysisResult {
+  success: boolean
+  data?: unknown
+  error?: string
+}
+
+// Phase 2: AI Inspection Analysis Response (FEAT-003)
+export interface AIInspectionAnalysisResult {
+  success: boolean
+  data?: unknown
+  error?: string
+}
+
+// Phase 2: AI Status Response (FEAT-003)
+export interface AIStatusResult {
+  configured: boolean
+  provider: 'openai' | 'ollama' | 'none'
+  connectionStatus: 'connected' | 'disconnected' | 'error' | 'unconfigured'
 }
 
 // Phase 2: LLM Settings Response (safe for renderer - no raw API keys)
@@ -123,6 +144,11 @@ export interface ElectronAPI {
   uploadScreenshot: (imageBase64: string, type: 'battery' | 'parts') => Promise<ScreenshotUploadResult>
   analyzeBatteryScreenshot: (imageBase64: string) => Promise<ScreenshotAnalysisResult>
   analyzePartsScreenshot: (imageBase64: string) => Promise<ScreenshotAnalysisResult>
+
+  // AI Analysis (Phase 2 - FEAT-003)
+  analyzeImage: (type: 'battery' | 'parts' | 'physical', imageBase64: string) => Promise<AIImageAnalysisResult>
+  analyzeInspection: (data: { diagnostics: unknown[]; batteryData?: unknown; partsHistory?: unknown; physicalCondition?: unknown }) => Promise<AIInspectionAnalysisResult>
+  getAIStatus: () => Promise<AIStatusResult>
 
   // App
   getPlatform: () => Promise<string>

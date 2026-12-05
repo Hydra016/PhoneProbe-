@@ -7,6 +7,9 @@ import {
   DiagnosticResultSchema,
   ApiKeyProviderSchema,
   LLMProviderSchema,
+  BatteryHealthDataSchema,
+  PartsServiceHistorySchema,
+  PhysicalConditionAnalysisSchema,
   safeValidate
 } from '../shared/schemas'
 import { checkDependencies } from './diagnostics/dependency-checker'
@@ -15,6 +18,7 @@ import { getDeviceMonitor } from './diagnostics/ios/ios-device-monitor'
 import { IosDiagnosticProvider } from './diagnostics/ios/ios-diagnostic-provider'
 import { DemoDiagnosticProvider } from './diagnostics/demo/demo-diagnostic-provider'
 import { getSecureStore } from './settings/secure-store'
+import { AIAnalysisEngine } from './ai/analysis-engine'
 import type { Device } from '../shared/types'
 
 // In-memory settings (would be persisted to SQLite in production)
@@ -28,6 +32,39 @@ const DeviceIdSchema = z.string().min(1)
 
 const iosDiagnosticProvider = new IosDiagnosticProvider()
 const demoDiagnosticProvider = new DemoDiagnosticProvider()
+
+/**
+ * Get a configured AI analysis engine based on current settings.
+ * Returns null if AI is not configured.
+ */
+function getAIAnalysisEngine(): AIAnalysisEngine | null {
+  const secureStore = getSecureStore()
+  const llmSettings = secureStore.getLLMSettings()
+
+  if (llmSettings.provider === 'none') {
+    return null
+  }
+
+  if (llmSettings.provider === 'openai') {
+    const apiKey = secureStore.getApiKey('openai')
+    if (!apiKey) {
+      return null
+    }
+    return new AIAnalysisEngine({
+      provider: 'openai',
+      apiKey
+    })
+  }
+
+  if (llmSettings.provider === 'ollama') {
+    return new AIAnalysisEngine({
+      provider: 'ollama',
+      ollamaEndpoint: llmSettings.ollamaEndpoint
+    })
+  }
+
+  return null
+}
 
 export function registerIpcHandlers(): void {
   // Check dependencies
@@ -254,13 +291,40 @@ export function registerIpcHandlers(): void {
       return { success: false, pending: false, message: 'Invalid image data' }
     }
     
-    // Placeholder response - actual AI analysis will be implemented in FEAT-003
-    console.log('[Screenshot] Battery screenshot analysis requested (AI pending FEAT-003)')
-    
-    return {
-      success: true,
-      pending: true,
-      message: 'Screenshot received. AI analysis will be available after AI integration (FEAT-003).'
+    // Check if AI is configured
+    const llmSettings = secureStore.getLLMSettings()
+    if (llmSettings.provider === 'none') {
+      return {
+        success: true,
+        pending: true,
+        message: 'Screenshot received. Configure AI settings to enable analysis.'
+      }
+    }
+
+    try {
+      const engine = getAIAnalysisEngine()
+      if (!engine) {
+        return {
+          success: true,
+          pending: true,
+          message: 'Screenshot received. AI analysis engine not available - check API key settings.'
+        }
+      }
+
+      const analysis = await engine.analyzeBatteryScreenshot(validatedImage)
+      return {
+        success: true,
+        pending: false,
+        message: 'Analysis complete',
+        data: analysis
+      }
+    } catch (error) {
+      console.error('[Screenshot] Battery analysis error:', error)
+      return {
+        success: false,
+        pending: false,
+        message: error instanceof Error ? error.message : 'Analysis failed'
+      }
     }
   })
 
@@ -272,13 +336,140 @@ export function registerIpcHandlers(): void {
       return { success: false, pending: false, message: 'Invalid image data' }
     }
     
-    // Placeholder response - actual AI analysis will be implemented in FEAT-003
-    console.log('[Screenshot] Parts/service screenshot analysis requested (AI pending FEAT-003)')
+    // Check if AI is configured
+    const llmSettings = secureStore.getLLMSettings()
+    if (llmSettings.provider === 'none') {
+      return {
+        success: true,
+        pending: true,
+        message: 'Screenshot received. Configure AI settings to enable analysis.'
+      }
+    }
+
+    try {
+      const engine = getAIAnalysisEngine()
+      if (!engine) {
+        return {
+          success: true,
+          pending: true,
+          message: 'Screenshot received. AI analysis engine not available - check API key settings.'
+        }
+      }
+
+      const analysis = await engine.analyzePartsScreenshot(validatedImage)
+      return {
+        success: true,
+        pending: false,
+        message: 'Analysis complete',
+        data: analysis
+      }
+    } catch (error) {
+      console.error('[Screenshot] Parts analysis error:', error)
+      return {
+        success: false,
+        pending: false,
+        message: error instanceof Error ? error.message : 'Analysis failed'
+      }
+    }
+  })
+
+  // ========================================================================
+  // Phase 2: AI Analysis Handlers (FEAT-003)
+  // ========================================================================
+
+  // AI analyze image
+  ipcMain.handle(IPC_CHANNELS.AI_ANALYZE_IMAGE, async (_event, type: unknown, imageBase64: unknown) => {
+    const validatedType = safeValidate(z.enum(['battery', 'parts', 'physical']), type, 'imageType')
+    const validatedImage = safeValidate(z.string().min(1), imageBase64, 'imageBase64')
+
+    if (validatedType === null || validatedImage === null) {
+      return { success: false, error: 'Invalid parameters' }
+    }
+
+    try {
+      const engine = getAIAnalysisEngine()
+      if (!engine) {
+        return { success: false, error: 'AI not configured. Please set up API key in Settings.' }
+      }
+
+      let data: unknown
+      switch (validatedType) {
+        case 'battery':
+          data = await engine.analyzeBatteryScreenshot(validatedImage)
+          break
+        case 'parts':
+          data = await engine.analyzePartsScreenshot(validatedImage)
+          break
+        case 'physical':
+          data = await engine.analyzePhysicalCondition([validatedImage])
+          break
+      }
+
+      return { success: true, data }
+    } catch (error) {
+      console.error('[AI] Image analysis error:', error)
+      return { success: false, error: error instanceof Error ? error.message : 'Analysis failed' }
+    }
+  })
+
+  // AI analyze full inspection
+  ipcMain.handle(IPC_CHANNELS.AI_ANALYZE_INSPECTION, async (_event, data: unknown) => {
+    const validatedData = safeValidate(
+      z.object({
+        diagnostics: z.array(DiagnosticResultSchema),
+        batteryData: BatteryHealthDataSchema.optional(),
+        partsHistory: PartsServiceHistorySchema.optional(),
+        physicalCondition: PhysicalConditionAnalysisSchema.optional()
+      }),
+      data,
+      'inspectionData'
+    )
+
+    if (validatedData === null) {
+      return { success: false, error: 'Invalid inspection data' }
+    }
+
+    try {
+      const engine = getAIAnalysisEngine()
+      if (!engine) {
+        return { success: false, error: 'AI not configured. Please set up API key in Settings.' }
+      }
+
+      const analysis = await engine.analyzeFullInspection(
+        validatedData.diagnostics,
+        validatedData.batteryData,
+        validatedData.partsHistory,
+        validatedData.physicalCondition
+      )
+
+      return { success: true, data: analysis }
+    } catch (error) {
+      console.error('[AI] Inspection analysis error:', error)
+      return { success: false, error: error instanceof Error ? error.message : 'Analysis failed' }
+    }
+  })
+
+  // AI get status
+  ipcMain.handle(IPC_CHANNELS.AI_GET_STATUS, async () => {
+    const llmSettings = secureStore.getLLMSettings()
     
+    let connectionStatus: 'connected' | 'disconnected' | 'error' | 'unconfigured' = 'unconfigured'
+    
+    if (llmSettings.provider === 'none') {
+      connectionStatus = 'unconfigured'
+    } else if (llmSettings.provider === 'openai' && llmSettings.hasOpenAIKey) {
+      connectionStatus = 'connected'
+    } else if (llmSettings.provider === 'ollama') {
+      // Could test Ollama connection here, but for now just check if endpoint is set
+      connectionStatus = 'connected'
+    } else {
+      connectionStatus = 'disconnected'
+    }
+
     return {
-      success: true,
-      pending: true,
-      message: 'Screenshot received. AI analysis will be available after AI integration (FEAT-003).'
+      configured: llmSettings.provider !== 'none' && (llmSettings.hasOpenAIKey || llmSettings.provider === 'ollama'),
+      provider: llmSettings.provider,
+      connectionStatus
     }
   })
 

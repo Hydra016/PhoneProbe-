@@ -56,6 +56,16 @@ const electronAPI: ElectronAPI = {
   analyzePartsScreenshot: (imageBase64: string) =>
     ipcRenderer.invoke(IPC_CHANNELS.ANALYZE_PARTS_SCREENSHOT, imageBase64),
 
+  // AI Analysis (Phase 2 - FEAT-003)
+  analyzeImage: (type: 'battery' | 'parts' | 'physical', imageBase64: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.AI_ANALYZE_IMAGE, type, imageBase64),
+  
+  analyzeInspection: (data: { diagnostics: unknown[]; batteryData?: unknown; partsHistory?: unknown; physicalCondition?: unknown }) =>
+    ipcRenderer.invoke(IPC_CHANNELS.AI_ANALYZE_INSPECTION, data),
+  
+  getAIStatus: () =>
+    ipcRenderer.invoke(IPC_CHANNELS.AI_GET_STATUS),
+
   // App
   getPlatform: () =>
     ipcRenderer.invoke(IPC_CHANNELS.APP_GET_PLATFORM),
