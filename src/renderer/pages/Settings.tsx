@@ -74,7 +74,7 @@ export function Settings() {
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
         <p className="text-sm text-muted-foreground">
-          Configure PhoneCheck AI preferences
+          Configure PhoneProbe preferences
         </p>
       </div>
 
@@ -200,7 +200,7 @@ export function Settings() {
         <CardHeader>
           <CardTitle>About</CardTitle>
           <CardDescription>
-            PhoneCheck AI — Used smartphone inspection tool
+            PhoneProbe — Used smartphone inspection tool
           </CardDescription>
         </CardHeader>
         <CardContent>

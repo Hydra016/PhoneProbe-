@@ -4,9 +4,9 @@
  */
 
 module.exports = {
-  appId: 'com.phonecheck.ai',
-  productName: 'PhoneCheck AI',
-  copyright: 'Copyright © 2024 PhoneCheck AI',
+  appId: 'com.phoneprobe.app',
+  productName: 'PhoneProbe',
+  copyright: 'Copyright © 2024 PhoneProbe',
   
   directories: {
     output: 'dist',
@@ -92,7 +92,7 @@ module.exports = {
     allowToChangeInstallationDirectory: true,
     createDesktopShortcut: true,
     createStartMenuShortcut: true,
-    shortcutName: 'PhoneCheck AI'
+    shortcutName: 'PhoneProbe'
   },
   
   // Linux configuration
@@ -114,8 +114,8 @@ module.exports = {
   // Auto-update configuration (GitHub releases)
   publish: {
     provider: 'github',
-    owner: 'phonecheck-ai',
-    repo: 'phonecheck-ai',
+    owner: 'phoneprobe',
+    repo: 'phoneprobe',
     releaseType: 'release'
   },
   

@@ -9,7 +9,7 @@ export function getInstallInstructions(): InstallInstructions {
     return {
       platform: platform === 'darwin' ? 'macOS' : platform === 'win32' ? 'Windows' : 'Linux',
       steps: [
-        'Phone tools are already included with PhoneCheck AI.',
+        'Phone tools are already included with PhoneProbe.',
         '',
         'iPhone:',
         '• Unlock the phone and tap Trust / Allow when prompted',
@@ -49,7 +49,7 @@ export function getInstallInstructions(): InstallInstructions {
         'Development build: run npm run bundle:tools to download go-ios and adb.',
         '',
         'For iPhone USB on Windows, also install Apple\'s driver (Apple Devices app or iTunes).',
-        'Then restart PhoneCheck AI.'
+        'Then restart PhoneProbe.'
       ],
       command: 'npm run bundle:tools'
     }

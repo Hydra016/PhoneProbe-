@@ -42,7 +42,7 @@ export function Sidebar({ currentPage, onNavigate }: SidebarProps) {
     <aside className="w-56 bg-card border-r border-border flex flex-col">
       <div className="p-4 drag-region">
         <h1 className="text-lg font-semibold tracking-tight no-drag">
-          PhoneCheck AI
+          PhoneProbe
         </h1>
         <p className="text-xs text-muted-foreground">Used phone inspector</p>
       </div>

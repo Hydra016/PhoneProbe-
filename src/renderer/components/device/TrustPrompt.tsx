@@ -19,7 +19,7 @@ export function TrustPrompt() {
         <p className="text-sm text-muted-foreground mb-4">
           {isAndroid
             ? 'Your Android phone is connected but has not allowed USB debugging for this computer yet. Authorize it on the phone to continue.'
-            : 'Your iPhone is connected but not yet trusted. PhoneCheck AI needs you to authorize this computer on your device to read diagnostic information.'}
+            : 'Your iPhone is connected but not yet trusted. PhoneProbe needs you to authorize this computer on your device to read diagnostic information.'}
         </p>
         <TrustInstructions platform={isAndroid ? 'android' : 'ios'} />
       </CardContent>

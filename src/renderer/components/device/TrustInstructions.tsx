@@ -18,7 +18,7 @@ export function TrustInstructions({ platform = 'ios' }: TrustInstructionsProps) 
         {
           number: 3,
           title: 'Keep the cable plugged in',
-          description: 'PhoneCheck AI will pick up the phone automatically once authorized.'
+          description: 'PhoneProbe will pick up the phone automatically once authorized.'
         }
       ]
     : [

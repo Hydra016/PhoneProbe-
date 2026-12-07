@@ -1,10 +1,10 @@
 {
-  "name": "phonecheck-ai",
+  "name": "phoneprobe",
   "version": "1.0.0",
   "description": "AI-powered used smartphone inspection tool",
   "main": "out/main/index.js",
   "type": "module",
-  "author": "PhoneCheck AI",
+  "author": "PhoneProbe",
   "license": "MIT",
   "scripts": {
     "dev": "electron-vite dev",

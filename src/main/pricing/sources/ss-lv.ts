@@ -86,7 +86,7 @@ export function parseSsLvListings(html: string): MarketListing[] {
 
 async function fetchPage(url: string, expectedPath: string): Promise<string> {
   const res = await fetch(url, {
-    headers: { 'User-Agent': 'Mozilla/5.0 (PhoneCheck AI price estimator)' },
+    headers: { 'User-Agent': 'Mozilla/5.0 (PhoneProbe price estimator)' },
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     redirect: 'follow'
   })

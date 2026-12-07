@@ -105,7 +105,7 @@ export function generatePDFDefinition(
     columns: [
       {
         stack: [
-          { text: 'PhoneCheck AI', style: 'brand', color: '#2563eb' },
+          { text: 'PhoneProbe', style: 'brand', color: '#2563eb' },
           { text: 'Device Inspection Report', style: 'subtitle', color: colors.muted }
         ],
         width: '*'
@@ -399,7 +399,7 @@ export function generatePDFDefinition(
       'This report contains both measured facts and AI-generated interpretations. ',
       'Fields marked with evidenceSource indicate the data origin. ',
       'AI interpretations should be verified through hands-on inspection. ',
-      'PhoneCheck AI makes no guarantees about device condition or value. ',
+      'PhoneProbe makes no guarantees about device condition or value. ',
       'Always verify security status before purchase.'
     ],
     style: 'disclaimer',
@@ -482,10 +482,10 @@ export function generatePDFDefinition(
     pageSize: 'A4',
     pageMargins: [40, 40, 40, 40] as [number, number, number, number],
     info: {
-      title: `PhoneCheck AI Report - ${report.deviceInfo.marketingName || 'Device'}`,
-      author: 'PhoneCheck AI',
+      title: `PhoneProbe Report - ${report.deviceInfo.marketingName || 'Device'}`,
+      author: 'PhoneProbe',
       subject: 'Device Inspection Report',
-      creator: 'PhoneCheck AI v1.0.0'
+      creator: 'PhoneProbe v1.0.0'
     }
   }
 }

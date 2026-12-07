@@ -37,7 +37,7 @@ export class SecureSettingsStore {
   constructor() {
     this.store = new Store<SecureStoreSchema>({
       name: 'phonecheck-secure-settings',
-      encryptionKey: 'phonecheck-ai-secure-storage-key',
+      encryptionKey: 'phoneprobe-secure-storage-key',
       defaults: {
         apiKeys: {},
         llmSettings: {
