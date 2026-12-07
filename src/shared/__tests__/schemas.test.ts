@@ -232,10 +232,13 @@ describe('Zod Schemas', () => {
       const result = {
         allInstalled: true,
         tools: [
-          { tool: 'idevice_id', installed: true, path: '/usr/local/bin/idevice_id' },
-          { tool: 'ideviceinfo', installed: true, path: '/usr/local/bin/ideviceinfo' }
+          { tool: 'ios (go-ios)', installed: true, path: '/app/resources/phone-tools/bin/ios', source: 'bundled' },
+          { tool: 'adb', installed: true, path: '/app/resources/phone-tools/bin/adb', source: 'bundled' }
         ],
-        homebrewInstalled: true
+        homebrewInstalled: false,
+        toolsBundled: true,
+        iosBackend: 'go-ios',
+        androidBackend: 'adb'
       }
 
       const parsed = DependencyCheckResultSchema.safeParse(result)
@@ -246,9 +249,12 @@ describe('Zod Schemas', () => {
       const result = {
         allInstalled: false,
         tools: [
-          { tool: 'idevice_id', installed: false }
+          { tool: 'ios (go-ios)', installed: false }
         ],
-        homebrewInstalled: true
+        homebrewInstalled: false,
+        toolsBundled: false,
+        iosBackend: 'none',
+        androidBackend: 'none'
       }
 
       const parsed = DependencyCheckResultSchema.safeParse(result)

@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import { IPC_CHANNELS, type ElectronAPI, type SettingsData, type AgentDeviceContext } from '../shared/ipc-channels'
+import { IPC_CHANNELS, type ElectronAPI, type SettingsData, type AgentDeviceContext, type ConnectionSetupStatus } from '../shared/ipc-channels'
 import type { Device } from '../shared/types'
 
 // Allowlisted API exposed to renderer
@@ -70,6 +70,9 @@ const electronAPI: ElectronAPI = {
   getSecurityStatus: (deviceId: string) =>
     ipcRenderer.invoke(IPC_CHANNELS.SECURITY_GET_STATUS, deviceId),
 
+  getConnectionStatus: () =>
+    ipcRenderer.invoke(IPC_CHANNELS.CONNECTION_GET_STATUS),
+
   // Marketplace Analysis (Phase 2 - FEAT-004)
   analyzeMarketplaceListing: (listing: unknown, inspection: unknown) =>
     ipcRenderer.invoke(IPC_CHANNELS.MARKETPLACE_ANALYZE_LISTING, listing, inspection),
@@ -94,6 +97,13 @@ const electronAPI: ElectronAPI = {
   
   compareAskingPrice: (askingPrice: number, valuation: unknown) =>
     ipcRenderer.invoke(IPC_CHANNELS.VALUATION_COMPARE, askingPrice, valuation),
+
+  // IMEI Verification
+  validateIMEI: (imei: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.IMEI_VALIDATE, imei),
+  
+  getIMEIBlacklistServices: (region?: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.IMEI_GET_BLACKLIST_SERVICES, region),
 
   // Agent Chat
   agentSendMessage: (message: string) =>
@@ -161,6 +171,16 @@ const electronAPI: ElectronAPI = {
     ipcRenderer.on(IPC_CHANNELS.AGENT_PROGRESS, listener)
     return () => {
       ipcRenderer.removeListener(IPC_CHANNELS.AGENT_PROGRESS, listener)
+    }
+  },
+
+  onConnectionStatus: (callback: (status: ConnectionSetupStatus) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, status: ConnectionSetupStatus) => {
+      callback(status)
+    }
+    ipcRenderer.on(IPC_CHANNELS.CONNECTION_STATUS, listener)
+    return () => {
+      ipcRenderer.removeListener(IPC_CHANNELS.CONNECTION_STATUS, listener)
     }
   }
 }

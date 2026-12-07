@@ -517,22 +517,39 @@ export function registerIpcHandlers(): void {
   // Phase 2: Security Verification, Marketplace Analysis, Decision Engine (FEAT-004)
   // ========================================================================
 
-  // Security get status
+  // Security get status (iPhone or Android)
   ipcMain.handle(IPC_CHANNELS.SECURITY_GET_STATUS, async (_event, deviceId: unknown) => {
     const validatedDeviceId = safeValidate(z.string().min(1), deviceId, 'deviceId')
     if (validatedDeviceId === null) {
       console.warn('Invalid deviceId received in getSecurityStatus')
       const { createDefaultSecurityVerification } = await import('../shared/types/security')
-      return createDefaultSecurityVerification()
+      return { platform: 'ios' as const, data: createDefaultSecurityVerification() }
     }
 
+    const device = listCurrentDevices().find(d => d.id === validatedDeviceId)
+    const isAndroid = device?.type === 'android'
+
     if (settings.demoMode) {
+      if (isAndroid) {
+        const { getDemoAndroidSecurityStatus } = await import('./diagnostics/android/security-verification')
+        return { platform: 'android' as const, data: getDemoAndroidSecurityStatus() }
+      }
       const { getDemoSecurityStatus } = await import('./diagnostics/ios/security-verification')
-      return getDemoSecurityStatus()
+      return { platform: 'ios' as const, data: getDemoSecurityStatus() }
+    }
+
+    if (isAndroid) {
+      const { getAndroidSecurityStatus } = await import('./diagnostics/android/security-verification')
+      return { platform: 'android' as const, data: await getAndroidSecurityStatus(validatedDeviceId) }
     }
 
     const { getSecurityStatus } = await import('./diagnostics/ios/security-verification')
-    return getSecurityStatus(validatedDeviceId)
+    return { platform: 'ios' as const, data: await getSecurityStatus(validatedDeviceId) }
+  })
+
+  ipcMain.handle(IPC_CHANNELS.CONNECTION_GET_STATUS, async () => {
+    const { getTunnelManager } = await import('./diagnostics/ios/tunnel-manager')
+    return getTunnelManager().getStatus()
   })
 
   // Marketplace analyze listing
@@ -621,7 +638,7 @@ export function registerIpcHandlers(): void {
       report as Parameters<typeof generatePDFBuffer>[0],
       { 
         includeValuation: !!valuation,
-        valuation: valuation as Parameters<typeof generatePDFBuffer>[1]['valuation']
+        valuation: valuation as NonNullable<Parameters<typeof generatePDFBuffer>[1]>['valuation']
       }
     )
     return new Uint8Array(buffer)
@@ -634,13 +651,32 @@ export function registerIpcHandlers(): void {
   // Calculate valuation
   ipcMain.handle(IPC_CHANNELS.VALUATION_CALCULATE, async (_event, input: unknown) => {
     const { calculateValuation } = await import('./valuation/valuation-engine')
-    
-    if (!input || typeof input !== 'object') {
+    const schema = z.object({
+      model: z.string().trim().min(1).max(80),
+      storageGb: z.number().int().positive().max(4096).nullable(),
+      batteryHealth: z.number().min(0).max(100).nullable(),
+      cycleCount: z.number().int().min(0).max(10000).nullable(),
+      physicalCondition: z.enum(['excellent', 'good', 'fair', 'poor']),
+      hasOriginalParts: z.boolean(),
+      hasRepairHistory: z.boolean(),
+      includedAccessories: z.object({
+        originalBox: z.boolean(),
+        charger: z.boolean(),
+        cable: z.boolean(),
+        earphones: z.boolean()
+      }),
+      warrantyStatus: z.enum(['active', 'expired', 'unknown']),
+      carrierLocked: z.boolean(),
+      isLocked: z.boolean()
+    })
+
+    const validated = safeValidate(schema, input, 'valuationInput')
+    if (validated === null) {
       console.warn('Invalid input received in calculateValuation')
       throw new Error('Invalid valuation input')
     }
 
-    return calculateValuation(input as Parameters<typeof calculateValuation>[0])
+    return calculateValuation(validated)
   })
 
   // Compare asking price
@@ -653,6 +689,27 @@ export function registerIpcHandlers(): void {
     }
 
     return compareAskingPrice(askingPrice, valuation as Parameters<typeof compareAskingPrice>[1])
+  })
+
+  // IMEI Validation handlers
+  ipcMain.handle(IPC_CHANNELS.IMEI_VALIDATE, async (_event, imei: unknown) => {
+    const { validateIMEI } = await import('./imei/imei-validator')
+    
+    if (typeof imei !== 'string') {
+      throw new Error('Invalid IMEI')
+    }
+    
+    return validateIMEI(imei)
+  })
+
+  ipcMain.handle(IPC_CHANNELS.IMEI_GET_BLACKLIST_SERVICES, async (_event, region?: unknown) => {
+    const { getBlacklistServices, getBlacklistServicesByRegion } = await import('./imei/imei-validator')
+    
+    if (typeof region === 'string' && region.length > 0) {
+      return getBlacklistServicesByRegion(region)
+    }
+    
+    return getBlacklistServices()
   })
 
   // Agent Chat handlers

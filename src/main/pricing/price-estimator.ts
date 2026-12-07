@@ -7,6 +7,7 @@ import type {
 } from '../../shared/types'
 import { getUserLocation } from '../location/location-service'
 import { getBatteryMultiplier, getReferencePrice } from '../decision/price-analyzer'
+import { nominalStorageGb } from '../../shared/device-facts'
 import type { MarketplaceSource } from './sources/types'
 import { ssLvSource } from './sources/ss-lv'
 
@@ -15,28 +16,12 @@ export const MARKETPLACE_SOURCES: MarketplaceSource[] = [ssLvSource]
 const LISTING_CACHE_TTL_MS = 30 * 60 * 1000
 const MIN_SAME_STORAGE_SAMPLES = 5
 const MIN_SAMPLES = 3
-const STORAGE_TIERS_GB = [16, 32, 64, 128, 256, 512, 1024, 2048]
 // Listings are asking prices; private sales typically close somewhat lower
 const ASKING_TO_SALE_FACTOR = 0.93
 
 const listingCache = new Map<string, { fetchedAt: number; listings: MarketListing[] }>()
 
-/**
- * Map a measured capacity ("119.2 GB", 238) to the advertised tier (128, 256).
- */
-export function nominalStorageGb(storage: string | number | null | undefined): number | null {
-  if (storage === null || storage === undefined) return null
-  let gb: number
-  if (typeof storage === 'number') {
-    gb = storage
-  } else {
-    const match = storage.match(/([\d.]+)\s*(TB|GB)?/i)
-    if (!match) return null
-    gb = Number(match[1]) * (match[2]?.toUpperCase() === 'TB' ? 1024 : 1)
-  }
-  if (!Number.isFinite(gb) || gb <= 0) return null
-  return STORAGE_TIERS_GB.find(tier => gb <= tier * 1.02) ?? Math.round(gb)
-}
+export { nominalStorageGb }
 
 function quantile(sorted: number[], q: number): number {
   const pos = (sorted.length - 1) * q
@@ -136,7 +121,8 @@ export async function estimatePrice(input: PriceEstimateInput): Promise<PriceEst
   const storageGb = nominalStorageGb(input.storage)
   const notes: string[] = []
 
-  const sources = MARKETPLACE_SOURCES.filter(s => location.countryCode && s.countries.includes(location.countryCode))
+  const localSources = MARKETPLACE_SOURCES.filter(s => location.countryCode && s.countries.includes(location.countryCode))
+  const sources = localSources.filter(s => s.supportsModel?.(input.model) ?? true)
   const sourceResults: PriceEstimate['sources'] = []
   const allListings: MarketListing[] = []
 
@@ -157,7 +143,9 @@ export async function estimatePrice(input: PriceEstimateInput): Promise<PriceEst
     }
   }))
 
-  if (sources.length === 0) {
+  if (sources.length === 0 && localSources.length > 0) {
+    notes.push(`Live listings are not read for ${input.model} yet (${localSources.map(s => s.name).join(', ')} doesn't cover this model). Use the manual links to compare prices.`)
+  } else if (sources.length === 0) {
     notes.push(`No automatically readable marketplace is configured for ${location.country ?? 'your location'} yet.`)
   }
 

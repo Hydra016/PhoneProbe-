@@ -4,6 +4,9 @@ import { registerIpcHandlers } from './ipc-handlers'
 import { initDatabase } from './database/database'
 import { getDeviceMonitor } from './diagnostics/ios/ios-device-monitor'
 import { getAndroidDeviceMonitor } from './diagnostics/android/android-device-monitor'
+import { getTunnelManager } from './diagnostics/ios/tunnel-manager'
+import { IPC_CHANNELS } from '../shared/ipc-channels'
+import type { ConnectionSetupStatus } from '../shared/ipc-channels'
 
 let mainWindow: BrowserWindow | null = null
 
@@ -45,6 +48,12 @@ function createWindow(): void {
   }
 }
 
+function broadcastConnectionStatus(status: ConnectionSetupStatus): void {
+  for (const win of BrowserWindow.getAllWindows()) {
+    if (!win.isDestroyed()) win.webContents.send(IPC_CHANNELS.CONNECTION_STATUS, status)
+  }
+}
+
 app.whenReady().then(async () => {
   // Initialize database
   await initDatabase()
@@ -52,9 +61,15 @@ app.whenReady().then(async () => {
   // Register IPC handlers
   registerIpcHandlers()
 
+  // Start go-ios userspace tunnel before polling (needed for many iOS 17+ phones)
+  const tunnel = getTunnelManager()
+  tunnel.on('status', broadcastConnectionStatus)
+  // Don't block the window on a slow tunnel; monitors can start in parallel
+  const tunnelReady = tunnel.ensureStarted()
+
   // Start device monitoring and wait for first poll
   const monitor = getDeviceMonitor()
-  await monitor.start()
+  await Promise.all([tunnelReady, monitor.start()])
 
   // Start Android device monitoring in parallel
   const androidMonitor = getAndroidDeviceMonitor()
@@ -62,6 +77,7 @@ app.whenReady().then(async () => {
 
   // Create the main window after monitors are ready
   createWindow()
+  broadcastConnectionStatus(tunnel.getStatus())
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
@@ -74,6 +90,8 @@ app.on('window-all-closed', () => {
   // Stop device monitoring
   const monitor = getDeviceMonitor()
   monitor.stop()
+
+  getTunnelManager().stop()
 
   // Stop Android device monitoring
   const androidMonitor = getAndroidDeviceMonitor()

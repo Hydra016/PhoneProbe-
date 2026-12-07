@@ -5,6 +5,7 @@ import { parseIdeviceInfo, formatStorageSize } from './ideviceinfo-parser'
 import { getMarketingName } from './device-models'
 import { getBatteryDiagnostics, batteryDiagnosticsToResults } from './battery-diagnostics'
 import type { BatteryDiagnosticsResult } from '../../../shared/types/battery'
+import { iosHardwareResults, friendlySimStatus } from './hardware-checks'
 
 export class IosDiagnosticProvider implements DiagnosticProvider {
   readonly name = 'ios'
@@ -116,12 +117,14 @@ export class IosDiagnosticProvider implements DiagnosticProvider {
       results.push({
         id: 'sim-status',
         name: 'SIM Status',
-        value: data.SIMStatus || null,
+        value: friendlySimStatus(data.SIMStatus),
         status: data.SIMStatus ? 'PASS' : 'UNKNOWN',
         evidenceSource: 'USB_DIAGNOSTIC',
         timestamp,
         confidence: 'HIGH'
       })
+
+      results.push(...iosHardwareResults(data, timestamp))
     } else {
       // Could not get basic info
       results.push({

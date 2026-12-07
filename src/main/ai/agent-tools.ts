@@ -6,6 +6,8 @@ import { getUserLocation, setManualLocation } from '../location/location-service
 import { getBatteryDiagnostics } from '../diagnostics/ios/battery-diagnostics'
 import { getSecurityStatus } from '../diagnostics/ios/security-verification'
 import { getCrashLogAnalysis } from '../diagnostics/ios/crash-log-analysis'
+import { getAndroidBatteryDiagnostics } from '../diagnostics/android/battery-diagnostics'
+import { getAndroidSecurityStatus } from '../diagnostics/android/security-verification'
 
 const NO_ARGS = { type: 'object', properties: {}, additionalProperties: false }
 
@@ -116,7 +118,8 @@ export function summarizeReportForAgent(report: FullInspectionReport): Record<st
     device: {
       model: device.marketingName || device.model,
       hardwareModel: device.model,
-      iosVersion: device.osVersion ?? null,
+      platform: device.type,
+      osVersion: device.osVersion ?? null,
       storage: report.storage,
       connectionStatus: device.connectionStatus
     },
@@ -181,10 +184,10 @@ export function createAgentToolExecutor(deps: AgentToolDeps): ToolExecutor {
   const requireTrustedDevice = async (): Promise<Device | { error: string }> => {
     const device = await deps.getDevice()
     if (!device) {
-      return { error: 'No phone is connected. Ask the user to connect the iPhone with a USB cable and unlock it.' }
+      return { error: 'No phone is connected. Ask the user to connect the phone with a USB cable and unlock it.' }
     }
     if (device.connectionStatus === 'connected-untrusted' && !deps.isDemoMode()) {
-      return { error: 'The phone is connected but has not trusted this computer. Ask the user to unlock it and tap "Trust".' }
+      return { error: 'The phone is connected but has not trusted this computer. Ask the user to unlock it and tap Trust (iPhone) or Allow USB debugging (Android). On iOS 17+, wait a few seconds if the app is still setting up the connection tunnel.' }
     }
     return device
   }
@@ -238,7 +241,8 @@ export function createAgentToolExecutor(deps: AgentToolDeps): ToolExecutor {
             connected: true,
             trusted: device.connectionStatus === 'connected',
             model: device.marketingName || device.model,
-            iosVersion: device.osVersion ?? null,
+            platform: device.type,
+            osVersion: device.osVersion ?? null,
             isDemo: deps.isDemoMode()
           }
           : { connected: false }
@@ -246,7 +250,7 @@ export function createAgentToolExecutor(deps: AgentToolDeps): ToolExecutor {
 
       case 'run_full_inspection': {
         const device = await deps.getDevice()
-        if (!device) return { error: 'No phone is connected. Ask the user to connect the iPhone with a USB cable and unlock it.' }
+        if (!device) return { error: 'No phone is connected. Ask the user to connect the phone with a USB cable and unlock it.' }
         const report = await runFullInspection(device, {
           demoMode: deps.isDemoMode(),
           onProgress: step => deps.onProgress(STEP_LABELS[step])
@@ -267,14 +271,19 @@ export function createAgentToolExecutor(deps: AgentToolDeps): ToolExecutor {
           return { [key]: summary[key], diagnostics: summary.diagnostics, isDemo: true }
         }
 
+        const isAndroid = device.type === 'android'
         if (name === 'check_battery') {
           deps.onProgress(STEP_LABELS.battery)
-          return getBatteryDiagnostics(device.id)
+          return isAndroid ? getAndroidBatteryDiagnostics(device.id) : getBatteryDiagnostics(device.id)
         }
         if (name === 'check_security') {
           deps.onProgress(STEP_LABELS.security)
+          if (isAndroid) return getAndroidSecurityStatus(device.id)
           const { manualCheckLinks, ...security } = await getSecurityStatus(device.id)
           return { ...security, imeiCheckLink: manualCheckLinks.imeiCheck }
+        }
+        if (isAndroid) {
+          return { available: false, notChecked: true, reason: 'Crash log analysis is only available for iPhones' }
         }
         deps.onProgress(STEP_LABELS['crash-logs'])
         const crashLogs = await getCrashLogAnalysis(device.id)

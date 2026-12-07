@@ -1,7 +1,7 @@
 import { execFile } from 'child_process'
 import { promisify } from 'util'
-import * as path from 'path'
-import * as fs from 'fs'
+import { delimiter } from 'path'
+import { resolveTool } from '../tool-paths'
 
 const execFileAsync = promisify(execFile)
 
@@ -32,15 +32,10 @@ export function findAdbPath(): string {
     return adbPathCache
   }
 
-  for (const searchPath of ADB_SEARCH_PATHS) {
-    const fullPath = path.join(searchPath, 'adb')
-    try {
-      fs.accessSync(fullPath, fs.constants.X_OK)
-      adbPathCache = fullPath
-      return fullPath
-    } catch {
-      // Not found in this path, continue
-    }
+  const resolved = resolveTool('adb', ADB_SEARCH_PATHS)
+  if (resolved) {
+    adbPathCache = resolved
+    return resolved
   }
 
   // Fall back to 'adb', let execFile try PATH
@@ -58,7 +53,7 @@ export async function checkAdbInstalled(): Promise<{ installed: boolean; path?: 
       timeout: 5000,
       env: {
         ...process.env,
-        PATH: `${ADB_SEARCH_PATHS.join(':')}:${process.env.PATH || ''}`
+        PATH: [...ADB_SEARCH_PATHS, process.env.PATH || ''].join(delimiter)
       }
     })
     
@@ -84,10 +79,10 @@ async function runAdbCommand(
   try {
     const { stdout, stderr } = await execFileAsync(adbPath, args, {
       timeout: timeoutMs,
-      maxBuffer: 1024 * 1024, // 1MB
+      maxBuffer: 16 * 1024 * 1024, // dumpsys wifi / media.camera can be several MB
       env: {
         ...process.env,
-        PATH: `${ADB_SEARCH_PATHS.join(':')}:${process.env.PATH || ''}`
+        PATH: [...ADB_SEARCH_PATHS, process.env.PATH || ''].join(delimiter)
       }
     })
     return {

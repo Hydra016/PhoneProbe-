@@ -87,7 +87,7 @@ export function Overview({ onNavigate }: OverviewProps) {
             </div>
             <CardTitle>Connect a Device</CardTitle>
             <CardDescription>
-              Connect an iPhone via USB to begin inspection.
+              Connect an iPhone or Android phone via USB to begin inspection.
               {!isDemo && ' Or enable Demo Mode in Settings to try the app.'}
             </CardDescription>
           </CardHeader>

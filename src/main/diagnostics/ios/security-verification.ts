@@ -4,6 +4,8 @@
  */
 
 import { runIdeviceInfo } from './command-runner'
+import { parseIdeviceInfo } from './ideviceinfo-parser'
+import { parseFindMyNvram } from './hardware-checks'
 import {
   type SecurityVerification,
   type ActivationLockStatus,
@@ -170,12 +172,21 @@ export async function getSecurityStatus(deviceId: string): Promise<SecurityVerif
     const generalInfo = await runIdeviceInfo(deviceId)
     
     if (generalInfo.exitCode === 0 && generalInfo.stdout) {
-      // Parse activation state
-      const activationMatch = generalInfo.stdout.match(/ActivationState[:\s]+(\S+)/i)
-      if (activationMatch) {
-        const { status } = parseActivationState(activationMatch[1])
-        result.activationLockStatus = status
+      // "fm-activation-locked" in NVRAM is the phone's own Find My / Activation Lock flag
+      const findMyLocked = parseFindMyNvram(parseIdeviceInfo(generalInfo.stdout))
+      if (findMyLocked !== null) {
+        result.activationLockStatus = findMyLocked ? 'locked' : 'unlocked'
+        result.findMyStatus = findMyLocked ? 'enabled' : 'disabled'
         result.verificationSources.activationLock = 'usb'
+        result.verificationSources.findMy = 'usb'
+      } else {
+        const activationMatch = generalInfo.stdout.match(/ActivationState[:\s]+(\S+)/i)
+        if (activationMatch) {
+          const { status } = parseActivationState(activationMatch[1])
+          // "Activated" only means it was set up; it says nothing about whether an Apple ID still locks it
+          result.activationLockStatus = status === 'unlocked' ? 'unknown' : status
+          if (result.activationLockStatus !== 'unknown') result.verificationSources.activationLock = 'usb'
+        }
       }
       
       // Parse carrier lock
@@ -192,8 +203,8 @@ export async function getSecurityStatus(deviceId: string): Promise<SecurityVerif
       }
     }
     
-    // Try to query Find My iPhone domain (may not be accessible)
-    try {
+    // Fall back to the Find My domain (usually empty on current iOS)
+    if (result.findMyStatus === 'unknown') try {
       const fmipInfo = await runIdeviceInfo(deviceId, 'com.apple.fmip')
       
       if (fmipInfo.exitCode === 0 && fmipInfo.stdout) {

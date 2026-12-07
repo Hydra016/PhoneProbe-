@@ -23,6 +23,13 @@ class IosDeviceMonitor extends EventEmitter {
     if (this.polling) return
     this.polling = true
     console.log('[DeviceMonitor] Starting device monitoring')
+    // Prefer go-ios tunnel readiness before the first poll (iOS 17+)
+    try {
+      const { getTunnelManager } = await import('./tunnel-manager')
+      await getTunnelManager().ensureStarted()
+    } catch (error) {
+      console.warn('[DeviceMonitor] Tunnel setup skipped:', error)
+    }
     // Run first poll immediately and wait for it
     this.initialPollPromise = this.poll()
     await this.initialPollPromise

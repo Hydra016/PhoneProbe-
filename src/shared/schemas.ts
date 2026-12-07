@@ -82,13 +82,17 @@ export const DiagnosticReportSchema = z.object({
 export const DependencyStatusSchema = z.object({
   tool: z.string().min(1),
   installed: z.boolean(),
-  path: z.string().optional()
+  path: z.string().optional(),
+  source: z.enum(['bundled', 'system']).optional()
 })
 
 export const DependencyCheckResultSchema = z.object({
   allInstalled: z.boolean(),
   tools: z.array(DependencyStatusSchema),
-  homebrewInstalled: z.boolean()
+  homebrewInstalled: z.boolean(),
+  toolsBundled: z.boolean().default(false),
+  iosBackend: z.enum(['go-ios', 'libimobiledevice', 'none']).default('none'),
+  androidBackend: z.enum(['adb', 'none']).default('none')
 })
 
 export const InstallInstructionsSchema = z.object({

@@ -1,11 +1,13 @@
-import { useState, useEffect, useCallback } from 'react'
-import { DollarSign, TrendingUp, TrendingDown, Minus, ExternalLink, Loader2, AlertCircle, CheckCircle, Info } from 'lucide-react'
+import { useState, useEffect, useMemo, type ReactNode } from 'react'
+import { DollarSign, TrendingUp, TrendingDown, Minus, ExternalLink, Loader2, AlertCircle, Info } from 'lucide-react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card'
 import { Button } from '../components/ui/button'
 import { useDevice } from '../contexts/DeviceContext'
 import { useDemo } from '../contexts/DemoContext'
 import { getElectronAPI } from '../lib/electron-api'
+import { extractDeviceFacts, STORAGE_TIERS_GB } from '../../shared/device-facts'
 import type { MarketValuation, ValuationInput, ValuationComparison } from '../../shared/types/valuation'
+import type { SecurityVerification } from '../../shared/types/security'
 
 type PhysicalCondition = 'excellent' | 'good' | 'fair' | 'poor'
 
@@ -92,6 +94,56 @@ function InputField({ label, type = 'text', value, onChange, placeholder, prefix
   )
 }
 
+type FactSource = 'detected' | 'manual' | 'missing'
+
+function SourceTag({ source }: { source: FactSource }) {
+  const styles: Record<FactSource, string> = {
+    detected: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400',
+    manual: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400',
+    missing: 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400'
+  }
+  const labels: Record<FactSource, string> = {
+    detected: 'From phone',
+    manual: 'Entered by you',
+    missing: 'Not detected – enter if known'
+  }
+  return <span className={`px-1.5 py-0.5 rounded text-[10px] font-medium ${styles[source]}`}>{labels[source]}</span>
+}
+
+function FactField({ label, source, children }: { label: string; source: FactSource; children: ReactNode }) {
+  return (
+    <div className="space-y-1.5">
+      <div className="flex items-center justify-between gap-2">
+        <label className="text-sm font-medium">{label}</label>
+        <SourceTag source={source} />
+      </div>
+      {children}
+    </div>
+  )
+}
+
+const FIELD_CLASS = 'w-full h-10 rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+
+const STORAGE_OPTIONS = STORAGE_TIERS_GB.filter(gb => gb <= 1024).map(gb => ({
+  value: String(gb),
+  label: gb >= 1024 ? `${gb / 1024} TB` : `${gb} GB`
+}))
+
+function parseOptionalNumber(value: string, min: number, max: number): number | null {
+  if (value.trim() === '') return null
+  const num = Number(value)
+  return Number.isFinite(num) && num >= min && num <= max ? Math.round(num) : null
+}
+
+function formatMoney(amount: number | null, currency: string): string {
+  if (amount === null) return '–'
+  try {
+    return new Intl.NumberFormat(undefined, { style: 'currency', currency, maximumFractionDigits: 0 }).format(amount)
+  } catch {
+    return `${Math.round(amount)} ${currency}`
+  }
+}
+
 function ConfidenceBadge({ confidence }: { confidence: 'high' | 'medium' | 'low' }) {
   const colors = {
     high: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400',
@@ -171,48 +223,61 @@ export function Valuation() {
   const [hasRepairHistory, setHasRepairHistory] = useState(false)
   const [warrantyStatus, setWarrantyStatus] = useState<'active' | 'expired' | 'unknown'>('unknown')
   const [carrierLocked, setCarrierLocked] = useState(false)
+  const [activationLocked, setActivationLocked] = useState(false)
+  const [security, setSecurity] = useState<SecurityVerification | null>(null)
   const [accessories, setAccessories] = useState({
     originalBox: false,
     charger: true,
     cable: true,
     earphones: false
   })
-  
-  // Extract device data
-  const getDeviceModel = useCallback((): string => {
-    if (isDemo) return 'iPhone 17'
-    return device?.marketingName || device?.model || ''
-  }, [device, isDemo])
-  
-  const getStorageGb = useCallback((): number | null => {
-    if (isDemo) return 256
-    const storageDiag = diagnostics.find(d => d.id === 'storage' || d.id === 'storage_capacity')
-    if (!storageDiag?.value) return null
-    const match = String(storageDiag.value).match(/(\d+)/)
-    return match ? parseInt(match[1], 10) : null
-  }, [diagnostics, isDemo])
-  
-  const getBatteryHealth = useCallback((): number | null => {
-    if (isDemo) return 90
-    const batteryDiag = diagnostics.find(d => d.id === 'battery-health')
-    if (!batteryDiag?.value) return null
-    const match = String(batteryDiag.value).match(/(\d+)/)
-    return match ? parseInt(match[1], 10) : null
-  }, [diagnostics, isDemo])
-  
-  const getCycleCount = useCallback((): number | null => {
-    if (isDemo) return 342
-    const cycleDiag = diagnostics.find(d => d.id === 'cycle-count')
-    if (!cycleDiag?.value) return null
-    const num = parseInt(String(cycleDiag.value), 10)
-    return isNaN(num) ? null : num
-  }, [diagnostics, isDemo])
-  
-  const isLocked = useCallback((): boolean => {
-    if (isDemo) return false
-    const activationDiag = diagnostics.find(d => d.id === 'activation_lock' || d.id === 'activation-lock')
-    return activationDiag?.status === 'FAIL'
-  }, [diagnostics, isDemo])
+
+  // Values read from the phone; the user can override any of them below
+  const detectedModel = device?.marketingName || device?.model || ''
+  const detected = useMemo(() => extractDeviceFacts(diagnostics), [diagnostics])
+  const [overrides, setOverrides] = useState<{ model?: string; storage?: string; battery?: string; cycles?: string }>({})
+
+  useEffect(() => {
+    setOverrides({})
+    setValuation(null)
+    setComparison(null)
+  }, [device?.id])
+
+  useEffect(() => {
+    setSecurity(null)
+    const api = getElectronAPI()
+    if (!api || !device?.id || device.connectionStatus !== 'connected') return
+    let cancelled = false
+    api.getSecurityStatus(device.id)
+      .then(status => {
+        if (cancelled) return
+        setSecurity(status.platform === 'ios' ? status.data : null)
+      })
+      .catch(error => console.warn('[Valuation] Security status unavailable:', error))
+    return () => { cancelled = true }
+  }, [device?.id, device?.connectionStatus])
+
+  useEffect(() => {
+    setActivationLocked(security?.activationLockStatus === 'locked')
+    const carrier = security?.carrierLockStatus
+    setCarrierLocked(carrier === 'locked' || (carrier !== 'unlocked' && detected.carrierLocked === true))
+  }, [security, detected.carrierLocked])
+
+  const modelValue = overrides.model ?? detectedModel
+  const storageValue = overrides.storage ?? (detected.storageGb ? String(detected.storageGb) : '')
+  const batteryValue = overrides.battery ?? (detected.batteryHealth !== null ? String(detected.batteryHealth) : '')
+  const cyclesValue = overrides.cycles ?? (detected.cycleCount !== null ? String(detected.cycleCount) : '')
+
+  const sourceOf = (override: string | undefined, detectedValue: string | number | null): FactSource => {
+    if (override !== undefined && override !== String(detectedValue ?? '')) return override.trim() ? 'manual' : 'missing'
+    return detectedValue !== null && detectedValue !== '' ? 'detected' : 'missing'
+  }
+
+  const storageGb = parseOptionalNumber(storageValue, 1, 4096)
+  const batteryHealth = parseOptionalNumber(batteryValue, 1, 100)
+  const cycleCount = parseOptionalNumber(cyclesValue, 0, 10000)
+  const lockKnown = security !== null && security.activationLockStatus !== 'unknown'
+  const carrierKnown = (security !== null && security.carrierLockStatus !== 'unknown') || detected.carrierLocked !== null
 
   const calculateValuation = async () => {
     setIsCalculating(true)
@@ -224,17 +289,17 @@ export function Valuation() {
       if (!api) return
       
       const input: ValuationInput = {
-        model: getDeviceModel(),
-        storageGb: getStorageGb(),
-        batteryHealth: getBatteryHealth(),
-        cycleCount: getCycleCount(),
+        model: modelValue.trim(),
+        storageGb,
+        batteryHealth,
+        cycleCount,
         physicalCondition,
         hasOriginalParts,
         hasRepairHistory,
         includedAccessories: accessories,
         warrantyStatus,
         carrierLocked,
-        isLocked: isLocked()
+        isLocked: activationLocked
       }
       
       const result = await api.calculateValuation(input)
@@ -285,8 +350,8 @@ export function Valuation() {
     }
   }, [isDemo])
 
-  const model = getDeviceModel()
-  const hasDevice = !!model
+  const canCalculate = modelValue.trim().length > 0
+  const currency = valuation?.currency ?? 'EUR'
 
   return (
     <div className="space-y-6">
@@ -303,28 +368,63 @@ export function Valuation() {
           <CardHeader>
             <CardTitle className="text-lg">Device Condition</CardTitle>
             <CardDescription>
-              {hasDevice ? `Valuing: ${model}` : 'Connect a device to calculate valuation'}
+              {device
+                ? 'Values read from the phone are filled in. Correct anything you know better.'
+                : 'No phone connected – enter the details from the listing.'}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            {/* Auto-detected info */}
-            {hasDevice && (
-              <div className="p-3 bg-muted/50 rounded-lg space-y-1">
-                <div className="text-sm">
-                  <span className="text-muted-foreground">Storage:</span>{' '}
-                  <span className="font-medium">{getStorageGb() ? `${getStorageGb()} GB` : 'Unknown'}</span>
+            <FactField label="Model" source={sourceOf(overrides.model, detectedModel)}>
+              <input
+                value={modelValue}
+                onChange={(e) => setOverrides(o => ({ ...o, model: e.target.value }))}
+                placeholder="e.g. iPhone 13 Pro"
+                className={FIELD_CLASS}
+              />
+            </FactField>
+
+            <div className="grid grid-cols-3 gap-3">
+              <FactField label="Storage" source={sourceOf(overrides.storage, detected.storageGb)}>
+                <select
+                  value={storageValue}
+                  onChange={(e) => setOverrides(o => ({ ...o, storage: e.target.value }))}
+                  className={FIELD_CLASS}
+                >
+                  <option value="">Unknown</option>
+                  {STORAGE_OPTIONS.map(opt => (
+                    <option key={opt.value} value={opt.value}>{opt.label}</option>
+                  ))}
+                </select>
+              </FactField>
+              <FactField label="Battery health" source={sourceOf(overrides.battery, detected.batteryHealth)}>
+                <div className="relative">
+                  <input
+                    type="number" min={1} max={100}
+                    value={batteryValue}
+                    onChange={(e) => setOverrides(o => ({ ...o, battery: e.target.value }))}
+                    placeholder="e.g. 87"
+                    className={`${FIELD_CLASS} pr-7`}
+                  />
+                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground text-sm">%</span>
                 </div>
-                <div className="text-sm">
-                  <span className="text-muted-foreground">Battery Health:</span>{' '}
-                  <span className="font-medium">{getBatteryHealth() ? `${getBatteryHealth()}%` : 'Unknown'}</span>
-                </div>
-                {getCycleCount() && (
-                  <div className="text-sm">
-                    <span className="text-muted-foreground">Cycle Count:</span>{' '}
-                    <span className="font-medium">{getCycleCount()}</span>
-                  </div>
-                )}
-              </div>
+              </FactField>
+              <FactField label="Cycle count" source={sourceOf(overrides.cycles, detected.cycleCount)}>
+                <input
+                  type="number" min={0}
+                  value={cyclesValue}
+                  onChange={(e) => setOverrides(o => ({ ...o, cycles: e.target.value }))}
+                  placeholder="optional"
+                  className={FIELD_CLASS}
+                />
+              </FactField>
+            </div>
+            {batteryValue !== '' && batteryHealth === null && (
+              <p className="text-xs text-red-600">Battery health must be a number between 1 and 100.</p>
+            )}
+            {Object.keys(overrides).length > 0 && device && (
+              <button type="button" onClick={() => setOverrides({})} className="text-xs text-primary hover:underline">
+                Reset to values from phone
+              </button>
             )}
 
             <SelectField
@@ -354,11 +454,22 @@ export function Valuation() {
                   checked={hasRepairHistory}
                   onChange={setHasRepairHistory}
                 />
-                <CheckboxField
-                  label="Carrier locked"
-                  checked={carrierLocked}
-                  onChange={setCarrierLocked}
-                />
+                <div className="flex items-center justify-between gap-2">
+                  <CheckboxField
+                    label="Carrier locked"
+                    checked={carrierLocked}
+                    onChange={setCarrierLocked}
+                  />
+                  {carrierKnown && <SourceTag source="detected" />}
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <CheckboxField
+                    label="iCloud / activation locked to another account"
+                    checked={activationLocked}
+                    onChange={setActivationLocked}
+                  />
+                  {lockKnown && <SourceTag source="detected" />}
+                </div>
               </div>
             </div>
 
@@ -394,14 +505,14 @@ export function Valuation() {
                 type="number"
                 value={askingPrice}
                 onChange={handleAskingPriceChange}
-                prefix="€"
+                prefix={currency === 'EUR' ? '€' : currency}
                 placeholder="Enter to compare"
               />
             </div>
 
             <Button
               onClick={calculateValuation}
-              disabled={isCalculating || !hasDevice}
+              disabled={isCalculating || !canCalculate}
               className="w-full"
             >
               {isCalculating ? (
@@ -431,7 +542,7 @@ export function Valuation() {
                 <div className="flex items-center justify-between mb-4">
                   <div>
                     <p className="text-sm text-muted-foreground">Asking Price</p>
-                    <p className="text-2xl font-bold">€{comparison.askingPrice}</p>
+                    <p className="text-2xl font-bold">{formatMoney(comparison.askingPrice, currency)}</p>
                   </div>
                   <VerdictBadge verdict={comparison.verdict} />
                 </div>
@@ -458,21 +569,21 @@ export function Valuation() {
                       <div>
                         <p className="text-sm text-muted-foreground">Suggested Offer</p>
                         <p className="text-xl font-bold text-green-600 dark:text-green-400">
-                          €{valuation.estimatedValue.suggestedOffer}
+                          {formatMoney(valuation.estimatedValue.suggestedOffer, currency)}
                         </p>
                         <p className="text-xs text-muted-foreground">Start here</p>
                       </div>
                       <div className="border-x border-border px-4">
                         <p className="text-sm text-muted-foreground">Fair Value</p>
                         <p className="text-2xl font-bold text-primary">
-                          €{valuation.estimatedValue.fairValue}
+                          {formatMoney(valuation.estimatedValue.fairValue, currency)}
                         </p>
                         <p className="text-xs text-muted-foreground">Market price</p>
                       </div>
                       <div>
                         <p className="text-sm text-muted-foreground">Max Price</p>
                         <p className="text-xl font-bold text-red-600 dark:text-red-400">
-                          €{valuation.estimatedValue.maxRecommendedPrice}
+                          {formatMoney(valuation.estimatedValue.maxRecommendedPrice, currency)}
                         </p>
                         <p className="text-xs text-muted-foreground">Don't exceed</p>
                       </div>
@@ -481,7 +592,7 @@ export function Valuation() {
                     {/* Value Range */}
                     {valuation.estimatedValue.valueRange && (
                       <div className="text-center text-sm text-muted-foreground">
-                        Value range: €{valuation.estimatedValue.valueRange.low} – €{valuation.estimatedValue.valueRange.high}
+                        Value range: {formatMoney(valuation.estimatedValue.valueRange.low, currency)} – {formatMoney(valuation.estimatedValue.valueRange.high, currency)}
                       </div>
                     )}
 
@@ -494,7 +605,7 @@ export function Valuation() {
                             <div key={i} className="flex items-center justify-between text-sm">
                               <span className="text-muted-foreground">{adj.reason}</span>
                               <span className={adj.amountChange >= 0 ? 'text-green-600' : 'text-red-600'}>
-                                {adj.amountChange >= 0 ? '+' : ''}€{Math.round(adj.amountChange)}
+                                {adj.amountChange >= 0 ? '+' : ''}{formatMoney(adj.amountChange, currency)}
                               </span>
                             </div>
                           ))}
@@ -507,11 +618,11 @@ export function Valuation() {
                       <div className="p-3 bg-yellow-50 dark:bg-yellow-900/20 rounded-lg">
                         <div className="flex items-center gap-2 text-yellow-800 dark:text-yellow-200">
                           <AlertCircle className="h-4 w-4" />
-                          <span className="font-medium">Estimated Repair Costs: €{valuation.totalRepairCost}</span>
+                          <span className="font-medium">Estimated Repair Costs: {formatMoney(valuation.totalRepairCost, currency)}</span>
                         </div>
                         <ul className="mt-2 space-y-1 text-sm text-yellow-700 dark:text-yellow-300">
                           {valuation.repairEstimates.map((r, i) => (
-                            <li key={i}>• {r.component}: €{r.cost} {r.notes && `– ${r.notes}`}</li>
+                            <li key={i}>• {r.component}: {formatMoney(r.cost, r.currency)} {r.notes && `– ${r.notes}`}</li>
                           ))}
                         </ul>
                       </div>
@@ -588,7 +699,7 @@ export function Valuation() {
                             </p>
                           </div>
                           <div className="text-right ml-4">
-                            <p className="font-medium">€{listing.price}</p>
+                            <p className="font-medium">{formatMoney(listing.price, listing.currency)}</p>
                           </div>
                         </a>
                       ))}
@@ -605,9 +716,9 @@ export function Valuation() {
               <CardContent className="flex flex-col items-center justify-center py-12 text-center">
                 <DollarSign className="h-12 w-12 text-muted-foreground mb-4" />
                 <p className="text-muted-foreground">
-                  {hasDevice 
-                    ? 'Set device condition and click Calculate Value'
-                    : 'Connect a device or enable Demo Mode to calculate valuation'
+                  {canCalculate
+                    ? 'Check the details and click Calculate Value'
+                    : 'Connect a phone or type in its model to calculate a valuation'
                   }
                 </p>
               </CardContent>

@@ -7,7 +7,7 @@
  */
 
 import type { DiagnosticResult } from '../../../shared/types'
-import { runAdbDumpsys } from './command-runner'
+import { runAdbDumpsys, runAdbShell } from './command-runner'
 
 export interface AndroidBatteryDiagnosticsResult {
   /** Battery level percentage (0-100) */
@@ -28,6 +28,10 @@ export interface AndroidBatteryDiagnosticsResult {
   pluggedType: 'ac' | 'usb' | 'wireless' | 'none' | null
   /** Whether device is plugged in */
   plugged: boolean | null
+  /** Charge cycles, from the kernel battery driver when readable */
+  cycleCount?: number | null
+  /** Full-charge capacity as a percentage of design capacity, when the driver exposes both */
+  maximumCapacity?: number | null
   /** Data source */
   dataSource: 'usb' | 'manual'
   /** Fields requiring manual verification */
@@ -203,7 +207,47 @@ export async function getAndroidBatteryDiagnostics(
     }
   }
   
-  return parseDumpsysBattery(result.stdout)
+  return { ...parseDumpsysBattery(result.stdout), ...await readBatterySysfs(deviceId) }
+}
+
+const POWER_SUPPLY_DIR = '/sys/class/power_supply/battery'
+
+/**
+ * Derive cycle count and capacity from kernel battery driver values (charge values are in µAh).
+ * Returns nulls for anything missing or implausible.
+ */
+export function parseBatterySysfs(values: { cycleCount?: string; chargeFull?: string; chargeFullDesign?: string }): {
+  cycleCount: number | null
+  maximumCapacity: number | null
+} {
+  const num = (value: string | undefined) => {
+    const parsed = value !== undefined && /^\s*\d+\s*$/.test(value) ? Number(value) : NaN
+    return Number.isFinite(parsed) ? parsed : null
+  }
+  const cycles = num(values.cycleCount)
+  const full = num(values.chargeFull)
+  const design = num(values.chargeFullDesign)
+  const ratio = full && design ? full / design : null
+  return {
+    cycleCount: cycles !== null && cycles < 10000 ? cycles : null,
+    // Outside this range the driver is reporting something other than real capacity
+    maximumCapacity: ratio !== null && ratio > 0.3 && ratio <= 1.1 ? Math.min(100, Math.round(ratio * 100)) : null
+  }
+}
+
+async function readBatterySysfs(deviceId: string): Promise<{ cycleCount: number | null; maximumCapacity: number | null }> {
+  const read = async (file: string) => {
+    try {
+      const result = await runAdbShell(deviceId, 'cat', [`${POWER_SUPPLY_DIR}/${file}`])
+      return result.exitCode === 0 ? result.stdout.trim() : undefined
+    } catch {
+      return undefined
+    }
+  }
+  const [cycleCount, chargeFull, chargeFullDesign] = await Promise.all([
+    read('cycle_count'), read('charge_full'), read('charge_full_design')
+  ])
+  return parseBatterySysfs({ cycleCount, chargeFull, chargeFullDesign })
 }
 
 /**
@@ -312,29 +356,51 @@ export function androidBatteryDiagnosticsToResults(
     })
   }
   
-  // Cycle Count - Not available via standard ADB (requires manual check)
-  results.push({
-    id: 'battery-cycle-count',
-    name: 'Cycle Count',
-    value: null,
-    status: 'MANUAL_CHECK_REQUIRED',
-    evidenceSource: 'USB_DIAGNOSTIC',
-    timestamp,
-    confidence: 'LOW',
-    rawOutput: 'Cycle count not available via ADB on Android. Check Settings → Battery on the device (availability varies by manufacturer).'
-  })
-  
-  // Maximum Capacity - Not available via standard ADB (requires manual check)
-  results.push({
-    id: 'battery-max-capacity',
-    name: 'Maximum Capacity',
-    value: null,
-    status: 'MANUAL_CHECK_REQUIRED',
-    evidenceSource: 'USB_DIAGNOSTIC',
-    timestamp,
-    confidence: 'LOW',
-    rawOutput: 'Maximum capacity percentage not available via ADB on Android. Some manufacturers show this in Settings → Battery → Battery Health. For Samsung: Settings → Battery → Battery Status.'
-  })
+  const cycles = battery.cycleCount ?? null
+  results.push(cycles !== null
+    ? {
+      id: 'battery-cycle-count',
+      name: 'Cycle Count',
+      value: cycles,
+      status: cycles > 1000 ? 'WARNING' : 'PASS',
+      evidenceSource: 'USB_DIAGNOSTIC',
+      timestamp,
+      confidence: 'MEDIUM'
+    }
+    : {
+      id: 'battery-cycle-count',
+      name: 'Cycle Count',
+      value: null,
+      status: 'MANUAL_CHECK_REQUIRED',
+      evidenceSource: 'USB_DIAGNOSTIC',
+      timestamp,
+      confidence: 'LOW',
+      rawOutput: 'This phone does not expose its cycle count over USB. Check Settings → Battery on the device (availability varies by manufacturer).'
+    })
+
+  const capacity = battery.maximumCapacity ?? null
+  results.push(capacity !== null
+    ? {
+      id: 'battery-max-capacity',
+      name: 'Maximum Capacity',
+      value: `${capacity}%`,
+      status: capacity >= 80 ? 'PASS' : 'WARNING',
+      evidenceSource: 'USB_DIAGNOSTIC',
+      timestamp,
+      // Driver-reported full charge vs design capacity; manufacturers calibrate this differently
+      confidence: 'MEDIUM',
+      rawOutput: 'Calculated from the battery driver\'s full-charge and design capacity; may differ from the value in Settings.'
+    }
+    : {
+      id: 'battery-max-capacity',
+      name: 'Maximum Capacity',
+      value: null,
+      status: 'MANUAL_CHECK_REQUIRED',
+      evidenceSource: 'USB_DIAGNOSTIC',
+      timestamp,
+      confidence: 'LOW',
+      rawOutput: 'This phone does not expose battery capacity over USB. Some manufacturers show it in Settings → Battery → Battery Health. For Samsung: Settings → Battery → Battery information.'
+    })
   
   return results
 }

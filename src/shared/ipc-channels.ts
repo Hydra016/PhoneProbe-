@@ -45,6 +45,10 @@ export const IPC_CHANNELS = {
   VALUATION_CALCULATE: 'valuation:calculate',
   VALUATION_COMPARE: 'valuation:compare',
 
+  // IMEI Verification
+  IMEI_VALIDATE: 'imei:validate',
+  IMEI_GET_BLACKLIST_SERVICES: 'imei:get-blacklist-services',
+
   // Agent Chat
   AGENT_SEND_MESSAGE: 'agent:send-message',
   AGENT_GET_HISTORY: 'agent:get-history',
@@ -54,6 +58,9 @@ export const IPC_CHANNELS = {
 
   // Location
   LOCATION_GET: 'location:get',
+
+  // Connection / iOS tunnel
+  CONNECTION_GET_STATUS: 'connection:get-status',
 
   // Screenshot Analysis (Phase 2)
   UPLOAD_SCREENSHOT: 'screenshot:upload',
@@ -70,20 +77,36 @@ export const IPC_CHANNELS = {
   // Events (main -> renderer)
   DEVICE_CONNECTED: 'device:connected',
   DEVICE_DISCONNECTED: 'device:disconnected',
-  DEVICE_TRUST_CHANGED: 'device:trust-changed'
+  DEVICE_TRUST_CHANGED: 'device:trust-changed',
+  CONNECTION_STATUS: 'connection:status'
 } as const
+
+export type TunnelPhase = 'idle' | 'starting' | 'ready' | 'unavailable' | 'error'
+
+export interface ConnectionSetupStatus {
+  phase: TunnelPhase
+  message: string
+  required: boolean
+}
 
 // Payload types
 export interface DependencyStatus {
   tool: string
   installed: boolean
   path?: string
+  /** Where the tool was found */
+  source?: 'bundled' | 'system'
 }
 
 export interface DependencyCheckResult {
   allInstalled: boolean
   tools: DependencyStatus[]
+  /** @deprecated Phone tools ship with the app; kept for older UI clients */
   homebrewInstalled: boolean
+  /** True when resources/phone-tools is present */
+  toolsBundled: boolean
+  iosBackend: 'go-ios' | 'libimobiledevice' | 'none'
+  androidBackend: 'adb' | 'none'
 }
 
 export interface InstallInstructions {
@@ -182,6 +205,26 @@ export interface AgentSendMessageResult {
   error?: string
 }
 
+// IMEI Verification Types
+export interface IMEIValidationResult {
+  imei: string
+  isValid: boolean
+  isFormatValid: boolean
+  checksumValid: boolean
+  tac: string | null
+  manufacturer: string | null
+  modelHint: string | null
+  reportingBodyId: string | null
+  reportingBody: string | null
+}
+
+export interface BlacklistCheckService {
+  name: string
+  url: string
+  description: string
+  region: string
+}
+
 export interface ElectronAPI {
   // Diagnostics
   checkDependencies: () => Promise<DependencyCheckResult>
@@ -213,7 +256,10 @@ export interface ElectronAPI {
   getAIStatus: () => Promise<AIStatusResult>
 
   // Security Verification (Phase 2 - FEAT-004)
-  getSecurityStatus: (deviceId: string) => Promise<import('./types/security').SecurityVerification>
+  getSecurityStatus: (deviceId: string) => Promise<import('./types/android-security').SecurityStatusResult>
+
+  // Connection / iOS tunnel setup
+  getConnectionStatus: () => Promise<ConnectionSetupStatus>
 
   // Marketplace Analysis (Phase 2 - FEAT-004)
   analyzeMarketplaceListing: (listing: import('./types/marketplace').MarketplaceListing, inspection: import('./types/decision').InspectionData) => Promise<import('./types/marketplace').ListingAnalysisResult>
@@ -229,6 +275,10 @@ export interface ElectronAPI {
   // Valuation (Phase 4)
   calculateValuation: (input: import('./types/valuation').ValuationInput) => Promise<import('./types/valuation').MarketValuation>
   compareAskingPrice: (askingPrice: number, valuation: import('./types/valuation').MarketValuation) => Promise<import('./types/valuation').ValuationComparison>
+
+  // IMEI Verification
+  validateIMEI: (imei: string) => Promise<IMEIValidationResult>
+  getIMEIBlacklistServices: (region?: string) => Promise<BlacklistCheckService[]>
 
   // Agent Chat
   agentSendMessage: (message: string) => Promise<AgentSendMessageResult>
@@ -252,6 +302,8 @@ export interface ElectronAPI {
   onDeviceTrustChanged: (callback: (device: Device) => void) => () => void
   /** Status updates (e.g. "Scanning crash logs…") while the agent runs checks */
   onAgentProgress: (callback: (label: string) => void) => () => void
+  /** iOS tunnel / connection setup progress */
+  onConnectionStatus: (callback: (status: ConnectionSetupStatus) => void) => () => void
 }
 
 declare global {

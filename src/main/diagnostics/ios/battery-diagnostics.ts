@@ -3,21 +3,32 @@ import type { BatteryDiagnosticsResult } from '../../../shared/types/battery'
 import { MANUAL_CHECK_REQUIRED_FIELDS } from '../../../shared/types/battery'
 import { runIdeviceInfo, runIdeviceDiagnostics } from './command-runner'
 import { parseIdeviceInfo } from './ideviceinfo-parser'
+import { parseGoIosJson } from './go-ios'
 
 type PlistDict = Record<string, unknown>
 
 /**
  * Parse idevicediagnostics output (an XML plist) and return the dict under `rootKey`.
+ * Also accepts go-ios JSON (batteryregistry / batterycheck), which has no plist wrapper.
  */
 export function parseDiagnosticsPlist(output: string, rootKey: string): PlistDict | null {
-  if (!output || !output.trim().startsWith('<?xml')) return null
-  try {
-    const parsed = plist.parse(output) as PlistDict
-    const root = parsed?.[rootKey]
-    return root && typeof root === 'object' ? (root as PlistDict) : null
-  } catch {
-    return null
+  if (!output?.trim()) return null
+  if (output.trim().startsWith('<?xml')) {
+    try {
+      const parsed = plist.parse(output) as PlistDict
+      const root = parsed?.[rootKey]
+      return root && typeof root === 'object' ? (root as PlistDict) : null
+    } catch {
+      return null
+    }
   }
+
+  const json = parseGoIosJson(output)
+  if (!json) return null
+  const nested = json[rootKey]
+  if (nested && typeof nested === 'object') return nested as PlistDict
+  // go-ios batteryregistry returns the battery fields at the top level
+  return json
 }
 
 function num(value: unknown): number | null {

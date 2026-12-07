@@ -1,124 +1,75 @@
 import { execFile } from 'child_process'
 import { promisify } from 'util'
-import * as fs from 'fs'
-import * as path from 'path'
+import { bundledToolsDir, resolveTool } from './tool-paths'
+import { isGoIosAvailable } from './ios/go-ios'
 import type { DependencyCheckResult, DependencyStatus } from '../../shared/ipc-channels'
 
 const execFileAsync = promisify(execFile)
 
-const REQUIRED_TOOLS_IOS = ['idevice_id', 'ideviceinfo', 'idevicepair']
-const OPTIONAL_TOOLS_ANDROID = ['adb']
-
-// Common paths where libimobiledevice tools are installed
-const TOOL_SEARCH_PATHS = [
-  '/opt/homebrew/bin',      // macOS ARM (Apple Silicon)
-  '/usr/local/bin',         // macOS Intel / Linux
-  '/usr/bin',               // Linux system
-  '/opt/local/bin',         // MacPorts
+const SYSTEM_PATHS = [
+  '/opt/homebrew/bin',
+  '/usr/local/bin',
+  '/usr/bin',
+  '/opt/local/bin'
 ]
 
-// Additional paths for ADB
 const ADB_SEARCH_PATHS = [
-  ...TOOL_SEARCH_PATHS,
-  `${process.env.HOME}/Library/Android/sdk/platform-tools`, // Android Studio default macOS
-  '/opt/android-sdk/platform-tools',            // Common Linux SDK location
+  ...SYSTEM_PATHS,
+  `${process.env.HOME}/Library/Android/sdk/platform-tools`,
+  '/opt/android-sdk/platform-tools'
 ]
 
-/**
- * Find a tool by checking common installation paths directly,
- * since 'which' may not work correctly in Electron's environment.
- */
-function findToolInPaths(tool: string, searchPaths: string[] = TOOL_SEARCH_PATHS): string | undefined {
-  for (const searchPath of searchPaths) {
-    const fullPath = path.join(searchPath, tool)
-    try {
-      fs.accessSync(fullPath, fs.constants.X_OK)
-      return fullPath
-    } catch {
-      // Not found in this path
-    }
-  }
-  return undefined
+function toolStatus(tool: string, searchPaths: string[]): DependencyStatus {
+  const path = resolveTool(tool, searchPaths) ?? undefined
+  const bundledDir = bundledToolsDir()
+  const source = path && bundledDir && path.startsWith(bundledDir)
+    ? 'bundled'
+    : path
+      ? 'system'
+      : undefined
+  return { tool, installed: !!path, path, source }
 }
 
-async function checkToolInstalled(tool: string, searchPaths: string[] = TOOL_SEARCH_PATHS): Promise<DependencyStatus> {
-  // First try direct path checking (more reliable in Electron)
-  const foundPath = findToolInPaths(tool, searchPaths)
-  if (foundPath) {
-    return {
-      tool,
-      installed: true,
-      path: foundPath
-    }
-  }
-
-  // Fall back to 'which' with extended PATH
+async function whichFallback(tool: string, searchPaths: string[]): Promise<DependencyStatus> {
+  const direct = toolStatus(tool, searchPaths)
+  if (direct.installed) return direct
   try {
     const { stdout } = await execFileAsync('which', [tool], {
-      env: {
-        ...process.env,
-        PATH: `${searchPaths.join(':')}:${process.env.PATH || ''}`
-      }
+      env: { ...process.env, PATH: `${searchPaths.join(':')}:${process.env.PATH || ''}` }
     })
-    const toolPath = stdout.trim()
-    return {
-      tool,
-      installed: toolPath.length > 0,
-      path: toolPath || undefined
-    }
+    const path = stdout.trim() || undefined
+    return { tool, installed: !!path, path, source: path ? 'system' : undefined }
   } catch {
-    return {
-      tool,
-      installed: false
-    }
+    return { tool, installed: false }
   }
 }
 
-async function checkHomebrewInstalled(): Promise<boolean> {
-  // Check common Homebrew paths directly
-  const brewPaths = ['/opt/homebrew/bin/brew', '/usr/local/bin/brew']
-  for (const brewPath of brewPaths) {
-    try {
-      fs.accessSync(brewPath, fs.constants.X_OK)
-      return true
-    } catch {
-      // Not found
-    }
-  }
-  
-  // Fall back to which
-  try {
-    const { stdout } = await execFileAsync('which', ['brew'], {
-      env: {
-        ...process.env,
-        PATH: `${TOOL_SEARCH_PATHS.join(':')}:${process.env.PATH || ''}`
-      }
-    })
-    return stdout.trim().length > 0
-  } catch {
-    return false
-  }
-}
-
+/**
+ * Phone tools ship inside the app. Homebrew is only needed for developers
+ * who haven't run `npm run bundle:tools` yet.
+ */
 export async function checkDependencies(): Promise<DependencyCheckResult> {
-  // Check iOS tools (required)
-  const iosToolStatuses = await Promise.all(
-    REQUIRED_TOOLS_IOS.map(tool => checkToolInstalled(tool, TOOL_SEARCH_PATHS))
-  )
+  const goIos = toolStatus('ios', SYSTEM_PATHS)
+  const ideviceId = await whichFallback('idevice_id', SYSTEM_PATHS)
+  const ideviceInfo = await whichFallback('ideviceinfo', SYSTEM_PATHS)
+  const idevicePair = await whichFallback('idevicepair', SYSTEM_PATHS)
+  const adb = await whichFallback('adb', ADB_SEARCH_PATHS)
 
-  // Check Android tools (optional, using ADB-specific paths)
-  const androidToolStatuses = await Promise.all(
-    OPTIONAL_TOOLS_ANDROID.map(tool => checkToolInstalled(tool, ADB_SEARCH_PATHS))
-  )
-
-  const homebrewInstalled = await checkHomebrewInstalled()
-  
-  // All iOS tools must be installed; Android tools are optional
-  const allIosInstalled = iosToolStatuses.every(s => s.installed)
+  const iosReady = goIos.installed || (ideviceId.installed && ideviceInfo.installed && idevicePair.installed)
+  const tools: DependencyStatus[] = [
+    { ...goIos, tool: 'ios (go-ios)' },
+    ideviceId,
+    ideviceInfo,
+    idevicePair,
+    adb
+  ]
 
   return {
-    allInstalled: allIosInstalled,
-    tools: [...iosToolStatuses, ...androidToolStatuses],
-    homebrewInstalled
+    allInstalled: iosReady,
+    tools,
+    homebrewInstalled: false, // kept for schema compatibility; no longer required
+    toolsBundled: !!bundledToolsDir(),
+    iosBackend: isGoIosAvailable() ? 'go-ios' : ideviceId.installed ? 'libimobiledevice' : 'none',
+    androidBackend: adb.installed ? 'adb' : 'none'
   }
 }

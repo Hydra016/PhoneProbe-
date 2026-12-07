@@ -26,6 +26,12 @@ module.exports = {
       from: '.env',
       to: '.env',
       filter: ['**/*']
+    },
+    // Phone tools for the current host (run `npm run bundle:tools` before packaging)
+    {
+      from: `resources/phone-tools/${process.platform === 'darwin' ? 'mac' : process.platform === 'win32' ? 'win' : 'linux'}-${process.arch}`,
+      to: 'phone-tools',
+      filter: ['**/*']
     }
   ],
   

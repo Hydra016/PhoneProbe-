@@ -1,21 +1,43 @@
-export function TrustInstructions() {
-  const steps = [
-    {
-      number: 1,
-      title: 'Look at your iPhone',
-      description: 'A "Trust This Computer?" alert should appear on your device.'
-    },
-    {
-      number: 2,
-      title: 'Tap "Trust"',
-      description: 'This allows the computer to access device information.'
-    },
-    {
-      number: 3,
-      title: 'Enter your passcode',
-      description: 'If prompted, enter your iPhone passcode to confirm.'
-    }
-  ]
+interface TrustInstructionsProps {
+  platform?: 'ios' | 'android'
+}
+
+export function TrustInstructions({ platform = 'ios' }: TrustInstructionsProps) {
+  const steps = platform === 'android'
+    ? [
+        {
+          number: 1,
+          title: 'Unlock the phone',
+          description: 'An "Allow USB debugging?" prompt should appear.'
+        },
+        {
+          number: 2,
+          title: 'Tap Allow',
+          description: 'Optionally check "Always allow from this computer".'
+        },
+        {
+          number: 3,
+          title: 'Keep the cable plugged in',
+          description: 'PhoneCheck AI will pick up the phone automatically once authorized.'
+        }
+      ]
+    : [
+        {
+          number: 1,
+          title: 'Look at your iPhone',
+          description: 'A "Trust This Computer?" alert should appear on your device.'
+        },
+        {
+          number: 2,
+          title: 'Tap Trust',
+          description: 'This allows the computer to access device information.'
+        },
+        {
+          number: 3,
+          title: 'Enter your passcode',
+          description: 'If prompted, enter your iPhone passcode to confirm.'
+        }
+      ]
 
   return (
     <div className="space-y-4">
@@ -34,7 +56,9 @@ export function TrustInstructions() {
         ))}
       </ol>
       <p className="text-xs text-muted-foreground pt-2 border-t border-border">
-        Not seeing the prompt? Try disconnecting and reconnecting your iPhone.
+        {platform === 'android'
+          ? 'Not seeing the prompt? Unplug and replug the cable, or toggle USB debugging off and on in Developer options.'
+          : 'Not seeing the prompt? Try disconnecting and reconnecting your iPhone. On iOS 17+, wait a few seconds while the connection tunnel starts.'}
       </p>
     </div>
   )

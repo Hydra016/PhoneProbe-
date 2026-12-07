@@ -12,6 +12,7 @@ import type {
   PriceEstimate
 } from '../../shared/types'
 import { estimatePrice } from '../pricing/price-estimator'
+import { extractDeviceFacts } from '../../shared/device-facts'
 import { createDefaultInspectionData, createDefaultSecurityVerification } from '../../shared/types'
 import { IosDiagnosticProvider } from '../diagnostics/ios/ios-diagnostic-provider'
 import { DemoDiagnosticProvider } from '../diagnostics/demo/demo-diagnostic-provider'
@@ -24,8 +25,18 @@ import {
   dominantPanicComponent
 } from '../diagnostics/ios/crash-log-analysis'
 import { DecisionEngine } from '../decision/rules-engine'
+import { AndroidDiagnosticProvider } from '../diagnostics/android/android-diagnostic-provider'
+import { getAndroidBatteryDiagnostics } from '../diagnostics/android/battery-diagnostics'
+import {
+  getAndroidSecurityStatus,
+  getDemoAndroidSecurityStatus,
+  androidSecurityToResults,
+  type AndroidSecurityVerification
+} from '../diagnostics/android/security-verification'
+import { getDemoAndroidDiagnostics } from '../diagnostics/demo/demo-device-data'
 
 const iosProvider = new IosDiagnosticProvider()
+const androidProvider = new AndroidDiagnosticProvider()
 const demoProvider = new DemoDiagnosticProvider()
 const decisionEngine = new DecisionEngine()
 
@@ -45,17 +56,25 @@ export const MANUAL_CHECKS: string[] = [
   'IMEI blacklist: check the IMEI (Settings → General → About) with your carrier or a blacklist service'
 ]
 
+export const ANDROID_MANUAL_CHECKS: string[] = [
+  'Settings → Accounts: the seller must remove their Google account (and Samsung account on Samsung phones) in front of you, otherwise Factory Reset Protection locks the phone after a reset',
+  'Battery: check Settings → Battery (Samsung: Battery and device care → Battery → Battery information) for health or capacity; many Android phones don\'t report it over USB',
+  'Fingerprint / face unlock: enroll and unlock a few times',
+  'Display: check for dead pixels, burn-in (look at a grey screen), tint, and touch dead zones',
+  'Cameras: open every lens, check focus and listen for rattling',
+  'Speakers and microphones: record audio, play it back, and make a speakerphone call',
+  'Buttons: power and volume keys',
+  'Charging port: plug in a cable and confirm it charges without wiggling',
+  'Cellular, Wi-Fi, and Bluetooth: insert your SIM, make a call, and connect to Wi-Fi',
+  'Water damage: inspect the SIM tray slot for a liquid contact indicator',
+  'IMEI: dial *#06#, compare with the box/label, and check it with your carrier or a blacklist service',
+  'Developer options: turn off USB debugging once you have finished the check'
+]
+
 const SEVERITY_ORDER: Record<FindingSeverity, number> = { critical: 0, major: 1, minor: 2, info: 3 }
 
 function findResult(diagnostics: DiagnosticResult[], id: string): DiagnosticResult | undefined {
   return diagnostics.find(d => d.id === id)
-}
-
-function leadingNumber(value: DiagnosticResult['value'] | undefined): number | null {
-  if (typeof value === 'number') return value
-  if (typeof value !== 'string') return null
-  const match = value.match(/-?\d+(\.\d+)?/)
-  return match ? Number(match[0]) : null
 }
 
 interface FindingsInput {
@@ -64,6 +83,7 @@ interface FindingsInput {
   batteryHealth: number | null
   cycleCount: number | null
   security: SecurityVerification
+  androidSecurity?: AndroidSecurityVerification | null
   crashLogs: CrashLogAnalysis
   diagnostics: DiagnosticResult[]
   isDemo: boolean
@@ -73,7 +93,8 @@ interface FindingsInput {
  * Turn raw inspection data into human-readable issues, most severe first.
  */
 export function buildFindings(input: FindingsInput): InspectionFinding[] {
-  const { device, battery, batteryHealth, cycleCount, security, crashLogs, diagnostics } = input
+  const { device, battery, batteryHealth, cycleCount, security, androidSecurity, crashLogs, diagnostics } = input
+  const isAndroid = device.type === 'android'
   const findings: InspectionFinding[] = []
   const add = (finding: InspectionFinding) => findings.push(finding)
 
@@ -83,12 +104,60 @@ export function buildFindings(input: FindingsInput): InspectionFinding[] {
       category: 'connection',
       title: 'Phone has not trusted this computer',
       detail: 'Diagnostics cannot be read until the phone trusts this computer, so this inspection is incomplete.',
-      recommendation: 'Unlock the iPhone, tap "Trust" on the prompt, enter the passcode, then run the check again.'
+      recommendation: isAndroid
+        ? 'Unlock the phone, accept the "Allow USB debugging?" prompt, then run the check again.'
+        : 'Unlock the iPhone, tap "Trust" on the prompt, enter the passcode, then run the check again.'
     })
   }
 
+  if (isAndroid && androidSecurity) {
+    if (androidSecurity.bootloaderStatus === 'red') {
+      add({
+        severity: 'critical',
+        category: 'software',
+        title: 'Verified boot failed',
+        detail: 'The phone failed its boot integrity check, so it may be running modified or compromised firmware.',
+        recommendation: 'Do not buy unless the seller can restore stock firmware in front of you.'
+      })
+    } else if (androidSecurity.bootloaderStatus === 'orange') {
+      add({
+        severity: 'major',
+        category: 'software',
+        title: 'Bootloader is unlocked',
+        detail: 'The phone has been opened for custom firmware or rooting. Banking apps and warranty may not work, and on Samsung Knox may be permanently tripped.',
+        recommendation: 'Ask why it was unlocked; prefer a phone with a locked bootloader or negotiate the price down.'
+      })
+    }
+    if (device.connectionStatus === 'connected') {
+      add({
+        severity: 'major',
+        category: 'verification',
+        title: 'Google account lock (Factory Reset Protection) must be checked by hand',
+        detail: 'Android does not expose this over USB. If the seller\'s Google account is still on the phone, it will be locked after a factory reset.',
+        recommendation: androidSecurity.manualVerificationSteps.googleFrp.join(' → ')
+      })
+      if (androidSecurity.isSamsung && androidSecurity.manualVerificationSteps.samsungAccount) {
+        add({
+          severity: 'major',
+          category: 'verification',
+          title: 'Samsung account must be removed',
+          detail: 'A Samsung account with Find My Mobile can lock the phone remotely.',
+          recommendation: androidSecurity.manualVerificationSteps.samsungAccount.join(' → ')
+        })
+      }
+    }
+  }
+
   // Ownership and security
-  if (security.activationLockStatus === 'locked') {
+  if (security.activationLockStatus === 'locked' && security.findMyStatus === 'enabled') {
+    add({
+      severity: 'critical',
+      category: 'ownership',
+      title: 'Find My / Activation Lock is on',
+      detail: 'The phone is still linked to an Apple ID. After a reset it will ask for that Apple ID and password and cannot be used without them.',
+      recommendation: 'Have the seller go to Settings → [their name] → Sign Out and enter their Apple ID password in front of you, then run the check again; it should show as off before you pay.'
+    })
+  } else if (security.activationLockStatus === 'locked') {
     add({
       severity: 'critical',
       category: 'ownership',
@@ -106,7 +175,7 @@ export function buildFindings(input: FindingsInput): InspectionFinding[] {
       recommendation: 'Do not buy unless the organization confirms it has been released.'
     })
   }
-  if (security.findMyStatus === 'enabled') {
+  if (security.findMyStatus === 'enabled' && security.activationLockStatus !== 'locked') {
     add({
       severity: 'critical',
       category: 'ownership',
@@ -114,7 +183,7 @@ export function buildFindings(input: FindingsInput): InspectionFinding[] {
       detail: 'The previous owner can still lock or erase the phone remotely, and it will be Activation Locked after a reset.',
       recommendation: 'Have the seller sign out of iCloud and turn off Find My in front of you before paying.'
     })
-  } else if (security.findMyStatus === 'unknown' && device.connectionStatus === 'connected') {
+  } else if (security.findMyStatus === 'unknown' && device.connectionStatus === 'connected' && !isAndroid) {
     add({
       severity: 'major',
       category: 'verification',
@@ -148,7 +217,7 @@ export function buildFindings(input: FindingsInput): InspectionFinding[] {
       category: 'verification',
       title: 'IMEI blacklist status not checked',
       detail: 'Whether the phone is reported lost or stolen cannot be checked over USB.',
-      recommendation: `Check the IMEI with your carrier or ${security.manualCheckLinks.imeiCheck}.`
+      recommendation: `${isAndroid ? 'Dial *#06# to show the IMEI, then check' : 'Check'} the IMEI with your carrier or ${security.manualCheckLinks.imeiCheck}.`
     })
   }
 
@@ -159,7 +228,7 @@ export function buildFindings(input: FindingsInput): InspectionFinding[] {
         severity: 'major',
         category: 'battery',
         title: `Battery health is low (${batteryHealth}%)`,
-        detail: 'Below 80% Apple considers the battery worn out; expect noticeably shorter battery life and possible slowdowns.',
+        detail: 'Below 80% the battery is considered worn out; expect noticeably shorter battery life and possible slowdowns.',
         recommendation: 'Budget for a battery replacement and negotiate the price down accordingly.'
       })
     } else if (batteryHealth < 85) {
@@ -167,7 +236,7 @@ export function buildFindings(input: FindingsInput): InspectionFinding[] {
         severity: 'minor',
         category: 'battery',
         title: `Battery health is fair (${batteryHealth}%)`,
-        detail: 'The battery is approaching Apple\'s 80% replacement threshold.'
+        detail: 'The battery is approaching the 80% level where replacement is usually recommended.'
       })
     }
   } else if (device.connectionStatus === 'connected') {
@@ -175,8 +244,12 @@ export function buildFindings(input: FindingsInput): InspectionFinding[] {
       severity: 'minor',
       category: 'verification',
       title: 'Battery health could not be measured',
-      detail: 'The battery gauge did not report capacity data.',
-      recommendation: 'Check Settings → Battery → Battery Health on the phone.'
+      detail: isAndroid
+        ? 'Most Android phones do not report battery capacity over USB.'
+        : 'The battery gauge did not report capacity data.',
+      recommendation: isAndroid
+        ? 'Check Settings → Battery on the phone (Samsung: Battery and device care → Battery → Battery information), or ask for a battery report from a repair shop.'
+        : 'Check Settings → Battery → Battery Health on the phone.'
     })
   }
   if (cycleCount !== null) {
@@ -251,7 +324,9 @@ export function buildFindings(input: FindingsInput): InspectionFinding[] {
   // Any other failed diagnostics not already explained above
   const explainedIds = new Set([
     'battery-health', 'battery-cycle-count', 'kernel-panics', 'unexpected-resets',
-    'activation-status', 'battery-lifetime-max-temperature'
+    'activation-status', 'battery-lifetime-max-temperature', 'bootloader-status', 'battery-max-capacity',
+    // Always on while connected over ADB; turning it off is listed in the manual checks
+    'usb-debugging'
   ])
   for (const result of diagnostics) {
     if (explainedIds.has(result.id)) continue
@@ -273,13 +348,14 @@ function toInspectionData(
   security: SecurityVerification,
   batteryHealth: number | null,
   cycleCount: number | null,
-  model: string | null
+  model: string | null,
+  storage: string | null
 ): InspectionData {
   const activation = findResult(diagnostics, 'activation-status')?.value
   return {
     ...createDefaultInspectionData(),
     model,
-    storage: (findResult(diagnostics, 'storage-capacity')?.value as string | null) ?? null,
+    storage,
     osVersion: (findResult(diagnostics, 'os-version')?.value as string | null) ?? null,
     batteryHealth,
     batteryCycleCount: cycleCount,
@@ -313,14 +389,31 @@ export async function runFullInspection(
   const timestamp = Date.now()
   let battery: BatteryDiagnosticsResult | null = null
   let security: SecurityVerification = createDefaultSecurityVerification()
+  let androidSecurity: AndroidSecurityVerification | null = null
   let crashLogs: CrashLogAnalysis = emptyCrashLogAnalysis()
   let diagnostics: DiagnosticResult[] = []
+  const isAndroid = device.type === 'android'
+  const androidCrashLogs = { ...emptyCrashLogAnalysis(), error: 'Crash log analysis is only available for iPhones' }
 
-  if (demoMode) {
+  if (demoMode && isAndroid) {
+    onProgress?.('device-info')
+    diagnostics = getDemoAndroidDiagnostics()
+    androidSecurity = getDemoAndroidSecurityStatus()
+    crashLogs = androidCrashLogs
+  } else if (demoMode) {
     onProgress?.('device-info')
     diagnostics = demoProvider.getDiagnostics()
     security = getDemoSecurityStatus()
     crashLogs = { ...emptyCrashLogAnalysis(), error: 'Crash logs are not simulated in demo mode' }
+  } else if (device.connectionStatus === 'connected' && isAndroid) {
+    onProgress?.('battery')
+    const androidBattery = await getAndroidBatteryDiagnostics(device.id)
+    onProgress?.('device-info')
+    diagnostics = await androidProvider.getDiagnostics(device.id, androidBattery)
+    onProgress?.('security')
+    androidSecurity = await getAndroidSecurityStatus(device.id)
+    diagnostics.push(...androidSecurityToResults(androidSecurity, timestamp) as DiagnosticResult[])
+    crashLogs = androidCrashLogs
   } else if (device.connectionStatus === 'connected') {
     onProgress?.('battery')
     battery = await getBatteryDiagnostics(device.id)
@@ -334,17 +427,21 @@ export async function runFullInspection(
   }
 
   onProgress?.('evaluating')
-  const batteryHealth = battery?.maximumCapacity ?? leadingNumber(findResult(diagnostics, 'battery-health')?.value)
-  const cycleCount = battery?.cycleCount ?? leadingNumber(findResult(diagnostics, 'battery-cycle-count')?.value)
+  const facts = extractDeviceFacts(diagnostics)
+  const batteryHealth = battery?.maximumCapacity ?? facts.batteryHealth
+  const cycleCount = battery?.cycleCount ?? facts.cycleCount
   const model = device.marketingName || device.model || null
+  // Advertised size ("128 GB"), not the usable capacity the phone reports ("119.2 GB")
+  const storage = facts.storageGb
+    ? `${facts.storageGb} GB`
+    : (findResult(diagnostics, 'storage-capacity')?.value as string | null) ?? null
 
   const findings = buildFindings({
-    device, battery, batteryHealth, cycleCount, security, crashLogs, diagnostics, isDemo: demoMode
+    device, battery, batteryHealth, cycleCount, security, androidSecurity, crashLogs, diagnostics, isDemo: demoMode
   })
   const decision = decisionEngine.evaluate(
-    toInspectionData(diagnostics, security, batteryHealth, cycleCount, model)
+    toInspectionData(diagnostics, security, batteryHealth, cycleCount, model, storage)
   )
-  const storage = (findResult(diagnostics, 'storage-capacity')?.value as string | null) ?? null
 
   let priceEstimate: PriceEstimate | null = null
   if (model && device.connectionStatus === 'connected') {
@@ -367,7 +464,7 @@ export async function runFullInspection(
     diagnostics,
     findings,
     decision,
-    manualChecks: MANUAL_CHECKS,
+    manualChecks: isAndroid ? ANDROID_MANUAL_CHECKS : MANUAL_CHECKS,
     priceEstimate
   }
 }

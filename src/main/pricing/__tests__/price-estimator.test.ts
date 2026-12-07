@@ -18,6 +18,7 @@ vi.mock('../sources/ss-lv', () => ({
     id: 'ss-lv',
     name: 'ss.lv',
     countries: ['LV'],
+    supportsModel: (model: string) => model.startsWith('iPhone'),
     searchUrl: (model: string) => `https://www.ss.lv/${model}`,
     fetchListings: () => mockFetchListings()
   }
@@ -103,5 +104,12 @@ describe('estimatePrice', () => {
     const estimate = await estimatePrice({ model: 'iPhone 13', storage: 128, batteryHealth: null })
     expect(estimate.sources[0].error).toBe('ss.lv responded 503')
     expect(estimate.method).toBe('reference')
+  })
+
+  it('skips marketplaces that do not list the model', async () => {
+    const estimate = await estimatePrice({ model: 'Samsung Galaxy S24 Ultra', storage: 256, batteryHealth: null })
+    expect(mockFetchListings).not.toHaveBeenCalled()
+    expect(estimate.sources).toEqual([])
+    expect(estimate.notes.join(' ')).toContain("doesn't cover this model")
   })
 })

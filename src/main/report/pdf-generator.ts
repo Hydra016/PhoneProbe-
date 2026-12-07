@@ -498,10 +498,10 @@ export async function generatePDFBuffer(
   report: InspectionReport,
   options: PDFGeneratorOptions = {}
 ): Promise<Buffer> {
-  // Dynamic import for pdfmake
-  const pdfMakePrinter = await import('pdfmake')
-  
-  // pdfmake with built-in standard fonts
+  const pdfmakeModule = await import('pdfmake')
+  const pdfmake = (pdfmakeModule as unknown as { default?: typeof pdfmakeModule }).default ?? pdfmakeModule
+
+  // PDFKit's built-in standard fonts, so no font files need to be bundled
   const fonts = {
     Helvetica: {
       normal: 'Helvetica',
@@ -518,23 +518,11 @@ export async function generatePDFBuffer(
   }
   
   const docDefinition = generatePDFDefinition(report, options)
-  
-  // Use the default export which is the PdfPrinter constructor
-  const PdfPrinter = pdfMakePrinter.default || pdfMakePrinter
-  const printer = new PdfPrinter(fonts)
-  
-  return new Promise((resolve, reject) => {
-    try {
-      const pdfDoc = printer.createPdfKitDocument(docDefinition)
-      const chunks: Buffer[] = []
-      
-      pdfDoc.on('data', (chunk: Buffer) => chunks.push(chunk))
-      pdfDoc.on('end', () => resolve(Buffer.concat(chunks)))
-      pdfDoc.on('error', reject)
-      
-      pdfDoc.end()
-    } catch (error) {
-      reject(error)
-    }
-  })
+
+  pdfmake.setFonts(fonts)
+  // Reports embed no images or font files; only the standard font names above may be resolved
+  const standardFonts = new Set(Object.values(fonts).flatMap(f => Object.values(f)))
+  pdfmake.setUrlAccessPolicy(() => false)
+  pdfmake.setLocalAccessPolicy(path => standardFonts.has(path))
+  return pdfmake.createPdf(docDefinition).getBuffer()
 }

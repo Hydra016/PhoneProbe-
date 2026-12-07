@@ -115,27 +115,31 @@ function estimateRepairCosts(input: ValuationInput): RepairCostEstimate[] {
   return repairs
 }
 
-function buildManualCheckLinks(model: string, storageGb: number | null, countryCode: string | null): { name: string; url: string }[] {
+type PriceEstimateLinks = Pick<Awaited<ReturnType<typeof estimatePrice>>, 'sources' | 'manualSearchLinks'>
+
+function buildManualCheckLinks(
+  model: string,
+  storageGb: number | null,
+  countryCode: string | null,
+  estimate: PriceEstimateLinks
+): { name: string; url: string }[] {
   const query = encodeURIComponent(`${model}${storageGb ? ` ${storageGb}GB` : ''}`)
-  const links: { name: string; url: string }[] = []
-  
-  // Latvia/EU specific
+  // Model-specific marketplace pages and location-aware search links come from the price estimator
+  const links: { name: string; url: string }[] = [
+    ...estimate.sources.map(s => ({ name: s.name, url: s.url })),
+    ...estimate.manualSearchLinks
+  ]
+
   if (countryCode === 'LV') {
     links.push(
-      { name: 'SS.com (Latvia)', url: `https://www.ss.com/lv/electronics/phones/mobile-phones/iphone/sell/` },
       { name: 'KurPirkt.lv', url: `https://www.kurpirkt.lv/meklet?q=${query}` },
       { name: 'Salidzini.lv', url: `https://www.salidzini.lv/search.php?q=${query}` }
     )
   }
-  
-  // General links
-  links.push(
-    { name: 'eBay (Sold Listings)', url: `https://www.ebay.com/sch/i.html?_nkw=${query}&LH_Sold=1&LH_Complete=1` },
-    { name: 'Facebook Marketplace', url: `https://www.facebook.com/marketplace/search?query=${query}` },
-    { name: 'Apple Refurbished (Price Ceiling)', url: 'https://www.apple.com/shop/refurbished' }
-  )
-  
-  return links
+  links.push({ name: 'Apple Refurbished (Price Ceiling)', url: 'https://www.apple.com/shop/refurbished' })
+
+  const seen = new Set<string>()
+  return links.filter(link => !seen.has(link.url) && seen.add(link.url))
 }
 
 /**
@@ -187,7 +191,7 @@ export async function calculateValuation(input: ValuationInput): Promise<MarketV
       confidenceReason: 'Locked device significantly limits usability and resale options',
       priceTrend: 'unknown',
       comparables: [],
-      manualCheckLinks: buildManualCheckLinks(input.model, storageGb, location.countryCode),
+      manualCheckLinks: buildManualCheckLinks(input.model, storageGb, location.countryCode, priceEstimate),
       repairEstimates: [],
       totalRepairCost: 0,
       notes: ['⚠️ This device is locked to another account and cannot be activated.', 'Value is based on parts/scrap value only.'],
@@ -223,7 +227,7 @@ export async function calculateValuation(input: ValuationInput): Promise<MarketV
       confidenceReason: `No price data available for ${input.model}`,
       priceTrend: 'unknown',
       comparables: [],
-      manualCheckLinks: buildManualCheckLinks(input.model, storageGb, location.countryCode),
+      manualCheckLinks: buildManualCheckLinks(input.model, storageGb, location.countryCode, priceEstimate),
       repairEstimates: [],
       totalRepairCost: 0,
       notes: [`Unable to find market data for ${input.model}. Please check manual sources.`],
@@ -422,7 +426,7 @@ export async function calculateValuation(input: ValuationInput): Promise<MarketV
     confidenceReason,
     priceTrend: 'stable', // Would need historical data to determine trend
     comparables,
-    manualCheckLinks: buildManualCheckLinks(input.model, storageGb, location.countryCode),
+    manualCheckLinks: buildManualCheckLinks(input.model, storageGb, location.countryCode, priceEstimate),
     repairEstimates,
     totalRepairCost,
     notes,

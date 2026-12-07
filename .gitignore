@@ -27,3 +27,8 @@ Thumbs.db
 
 # Test coverage
 coverage/
+
+# Downloaded phone tool binaries (regenerate with npm run bundle:tools)
+resources/phone-tools/*/bin/
+resources/phone-tools/*/lib/
+resources/phone-tools/*/manifest.json

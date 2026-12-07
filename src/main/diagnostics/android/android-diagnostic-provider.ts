@@ -4,6 +4,7 @@ import { runAdbGetProps, runAdbDf, runAdbShell } from './command-runner'
 import { getAndroidMarketingName } from './device-models'
 import { getAndroidBatteryDiagnostics, androidBatteryDiagnosticsToResults } from './battery-diagnostics'
 import type { AndroidBatteryDiagnosticsResult } from './battery-diagnostics'
+import { getAndroidHardwareResults } from './hardware-checks'
 
 export class AndroidDiagnosticProvider implements DiagnosticProvider {
   readonly name = 'android'
@@ -152,6 +153,8 @@ export class AndroidDiagnosticProvider implements DiagnosticProvider {
     // Storage info via df
     const storageResults = await this.getStorageInfo(deviceId, timestamp)
     results.push(...storageResults)
+
+    results.push(...await getAndroidHardwareResults(deviceId, timestamp))
 
     // Battery diagnostics
     const batteryDiagnostics = battery ?? await getAndroidBatteryDiagnostics(deviceId)

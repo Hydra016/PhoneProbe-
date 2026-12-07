@@ -28,7 +28,7 @@ export function DeviceInfo() {
             </div>
             <CardTitle>No Device Connected</CardTitle>
             <CardDescription>
-              Connect an iPhone to view device information.
+              Connect a phone to view device information.
             </CardDescription>
           </CardHeader>
         </Card>
@@ -40,11 +40,15 @@ export function DeviceInfo() {
   const categories: { title: string; ids: string[] }[] = [
     {
       title: 'Identity',
-      ids: ['device-model', 'hardware-model', 'serial-number', 'imei', 'imei-2']
+      ids: ['device-model', 'hardware-model', 'manufacturer', 'serial-number', 'imei', 'imei-2', 'model-number-type', 'sales-region']
     },
     {
       title: 'System',
-      ids: ['os-version', 'activation-status']
+      ids: ['os-version', 'security-patch', 'activation-status', 'bootloader-status', 'knox-warranty']
+    },
+    {
+      title: 'Wireless & Sensors',
+      ids: ['wifi-chip', 'bluetooth-chip', 'cellular-modem', 'wifi-status', 'signal-strength', 'sensors', 'cameras', 'display']
     },
     {
       title: 'Storage',
@@ -52,11 +56,11 @@ export function DeviceInfo() {
     },
     {
       title: 'Battery',
-      ids: ['battery-level', 'battery-health', 'charging-status']
+      ids: ['battery-level', 'battery-health', 'battery-max-capacity', 'battery-cycle-count', 'charging-status']
     },
     {
       title: 'Carrier',
-      ids: ['sim-status', 'carrier-lock']
+      ids: ['sim-status', 'sim-tray', 'carrier-lock']
     }
   ]
 
@@ -77,7 +81,7 @@ export function DeviceInfo() {
       </div>
 
       <div className="grid gap-6">
-        {groupedDiagnostics.map(group => (
+        {groupedDiagnostics.filter(group => group.results.length > 0).map(group => (
           <DiagnosticSection
             key={group.title}
             title={group.title}

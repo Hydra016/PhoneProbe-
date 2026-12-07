@@ -4,51 +4,20 @@
  * for FRP (Factory Reset Protection) verification.
  */
 
-import { runAdbGetProp, runAdbShell, runAdbGetProps } from './command-runner'
+import { runAdbShell, runAdbGetProps } from './command-runner'
 import { isSamsungDevice } from './device-models'
+import type {
+  AndroidBootloaderStatus,
+  AndroidEncryptionStatus,
+  AndroidSecurityVerification
+} from '../../../shared/types/android-security'
 
-export type AndroidEncryptionStatus = 'encrypted' | 'unencrypted' | 'unsupported' | 'unknown'
-export type AndroidBootloaderStatus = 'green' | 'yellow' | 'orange' | 'red' | 'unknown'
-export type FrpStatus = 'enabled' | 'disabled' | 'unknown'
-
-export interface AndroidSecurityVerification {
-  /** Device encryption status (ro.crypto.state) */
-  encryptionStatus: AndroidEncryptionStatus
-  
-  /** Verified boot state (ro.boot.verifiedbootstate) */
-  bootloaderStatus: AndroidBootloaderStatus
-  
-  /** Whether USB debugging is enabled (a security risk for buyers) */
-  usbDebuggingEnabled: boolean
-  
-  /** FRP (Factory Reset Protection) status - requires manual verification */
-  frpStatus: FrpStatus
-  
-  /** Whether this is a Samsung device (needs Samsung account check) */
-  isSamsung: boolean
-  
-  /** Sources for each verification field */
-  verificationSources: {
-    encryption: 'usb' | null
-    bootloader: 'usb' | null
-    usbDebugging: 'usb' | null
-    frp: 'manual' | null
-  }
-  
-  /** Guided verification steps for the user */
-  manualVerificationSteps: AndroidManualVerificationSteps
-}
-
-export interface AndroidManualVerificationSteps {
-  /** Steps to verify Google FRP status */
-  googleFrp: string[]
-  
-  /** Steps to verify Samsung account (only for Samsung devices) */
-  samsungAccount: string[] | null
-  
-  /** Steps to disable USB debugging before sale */
-  disableUsbDebugging: string[]
-}
+export type {
+  AndroidBootloaderStatus,
+  AndroidEncryptionStatus,
+  AndroidSecurityVerification,
+  FrpStatus
+} from '../../../shared/types/android-security'
 
 /** Default verification steps for Google FRP */
 const GOOGLE_FRP_VERIFICATION_STEPS = [

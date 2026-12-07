@@ -103,6 +103,10 @@ export const ssLvSource: MarketplaceSource = {
   name: 'ss.lv',
   countries: ['LV'],
 
+  supportsModel(model: string) {
+    return /^iphone\b/i.test(model.trim())
+  },
+
   searchUrl(model: string) {
     return `${BASE_URL}${CATEGORY_PATH}/${ssLvModelSlug(model)}/`
   },
