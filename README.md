@@ -37,7 +37,13 @@ An AI-powered desktop application for inspecting used smartphones before purchas
 - **Price Comparison** — Compare asking price vs estimated value
 - **Repair Cost Estimates** — Factor in needed repairs
 - **Negotiation Tips** — Suggested offer and maximum price
-- **Local Market Data** — Latvia/EU focused (SS.com, KurPirkt.lv, Salidzini.lv)
+- **Local Market Data** — In Latvia, PhoneProbe reads ss.lv listings for supported iPhones. KurPirkt.lv and Salidzini.lv appear under **Check Prices Manually**. Their prices do not enter the estimate.
+
+### Checking a used phone against shop prices
+
+Check the model suffix, storage and condition before comparing prices. For example, a Latvian [shop search for iPhone 14 128GB](https://priceinfo.lv/search?q=iPhone+14+128GB) can also return the 14 Pro. Exclude other models, check the offer date and confirm the seller's condition grade. A refurbished phone with a warranty can cost more than a private sale.
+
+With fewer than five matching storage listings, the estimator can mix capacities. If fewer than three usable listings remain after filtering, it tries the built-in reference table. Check the valuation notes before relying on the result.
 
 ### Purchase Decision Engine
 - **Buy/Don't Buy Recommendation** — Clear verdict with reasoning
